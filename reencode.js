@@ -16,7 +16,7 @@
 // flattened to 8-bit SDR.
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawnTool } = require('./spawn-tool');
 
 const TARGET_SHORT_SIDE = 4320; // 8K
 const MAX_FPS = 30;
@@ -52,7 +52,7 @@ function probeFile(ffmpegPath, file) {
   return new Promise(resolve => {
     let err = '';
     let child;
-    try { child = spawn(ffmpegPath, ['-hide_banner', '-i', file], { windowsHide: true }); }
+    try { child = spawnTool(ffmpegPath, ['-hide_banner', '-i', file], { windowsHide: true }); }
     catch { return resolve({ duration: 0, video: null, audioCodec: '' }); }
     const timer = setTimeout(() => { try { child.kill(); } catch {} }, 30000);
     if (timer.unref) timer.unref();
@@ -168,7 +168,7 @@ async function reencode8k(ffmpegPath, inPath, opts = {}) {
   const args = plan.args.map(a => a === '{IN}' ? inPath : a === '{OUT}' ? tmpPath : a);
   await new Promise((resolve, reject) => {
     let child;
-    try { child = spawn(ffmpegPath, args, { windowsHide: true }); }
+    try { child = spawnTool(ffmpegPath, args, { windowsHide: true }); }
     catch (e) { return reject(new Error('ffmpeg not found: ' + e.message)); }
     if (opts.registerChild) opts.registerChild(child);
     let buf = '', errTail = '';

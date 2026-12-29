@@ -9,6 +9,7 @@ files:
   - download-engine.js
   - youtube.js
   - reencode.js
+  - spawn-tool.js
   - core.js
   - checksum.js
   - logger.js

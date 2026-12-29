@@ -247,7 +247,7 @@ async function waitFor(fn, what, timeout = 20000) {
 
   /* ---- youtube queue + scheduling (fake yt-dlp) ---- */
   {
-    const fake = path.join(tmp, 'fake-yt-dlp-slow');
+    const fake = path.join(tmp, 'fake-yt-dlp-slow.js');
     fs.writeFileSync(fake, `#!/usr/bin/env node
 const fs=require('fs'),path=require('path');
 const a=process.argv.slice(2);

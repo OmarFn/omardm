@@ -95,7 +95,7 @@ assert.strictEqual(playable.qualities[0].reencode, false);
 // Download completes -> reencoding -> verified output replaces source.
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'omardm-v26-'));
-  const fakeYt = path.join(tmp, 'fake-yt-dlp');
+  const fakeYt = path.join(tmp, 'fake-yt-dlp.js');
   fs.writeFileSync(fakeYt, `#!/usr/bin/env node
 const fs=require('fs'),path=require('path');
 const a=process.argv.slice(2);
@@ -105,7 +105,7 @@ fs.writeFileSync(f,Buffer.alloc(100000,1));
 console.log('OMARDM|100000|100000|100000|1000000|0');
 console.log('OMARDM_FILE:'+f);
 `);
-  const fakeFf = path.join(tmp, 'fake-ffmpeg');
+  const fakeFf = path.join(tmp, 'fake-ffmpeg.js');
   fs.writeFileSync(fakeFf, `#!/usr/bin/env node
 const fs=require('fs');
 const a=process.argv.slice(2);

@@ -84,7 +84,7 @@ const { YoutubeManager, isYouTubeUrl, parseFormats, formatSelector, FALLBACK_SEL
 
   // Fake yt-dlp: -J prints info; download writes a file + progress lines
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'omardm-yt-'));
-  const fake = path.join(tmp, 'fake-yt-dlp');
+  const fake = path.join(tmp, 'fake-yt-dlp.js');
   fs.writeFileSync(fake, `#!/usr/bin/env node
 const fs=require('fs'),path=require('path');
 const a=process.argv.slice(2);
@@ -128,7 +128,7 @@ console.log('OMARDM|2048|2048|NA|1024|0');
   assert.strictEqual(path.basename(fin.filepath), 'Fake Song [abc].mp4');
 
   // Retry: first attempt "format not available", fallback succeeds
-  const fake2 = path.join(tmp, 'fake-yt-dlp2');
+  const fake2 = path.join(tmp, 'fake-yt-dlp2.js');
   const countFile = path.join(tmp, 'count.txt');
   fs.writeFileSync(fake2, `#!/usr/bin/env node
 const fs=require('fs'),path=require('path');

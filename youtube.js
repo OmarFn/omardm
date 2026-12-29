@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawnTool } = require('./spawn-tool');
 const { EventEmitter } = require('events');
 const { sanitizeFilename } = require('./core');
 const { queueOrder, isValidChecksum } = require('./core');
@@ -467,7 +467,7 @@ class YoutubeManager extends EventEmitter {
     const flying = this._infoInflight.get(key);
     if (flying) return flying;
     const p = new Promise((resolve, reject) => {
-      const child = spawn(this.ytdlpPath,
+      const child = spawnTool(this.ytdlpPath,
         ['-J', '--no-playlist', '--no-warnings', '--no-progress',
          '--ignore-config', '--skip-download',
          '--socket-timeout', '15', '--retries', '2', '--extractor-retries', '3',
@@ -553,7 +553,7 @@ class YoutubeManager extends EventEmitter {
     args.push(item.url);
     this._emit();
     let child;
-    try { child = spawn(this.ytdlpPath, args, { windowsHide: true }); }
+    try { child = spawnTool(this.ytdlpPath, args, { windowsHide: true }); }
     catch (e) { item.status = 'error'; item.error = 'yt-dlp not found'; this._emit(); return; }
     item.child = child;
     let buf = '';

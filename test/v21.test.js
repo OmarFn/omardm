@@ -35,15 +35,18 @@ const core=require('../core');
  assert.strictEqual(resolveItemDir({filepath:'',dir:'/nope2',filename:'x.mp4'},dir),dir);
  console.log('PASS resolveItemFile/Dir');
  // fake yt-dlp: relative Destination + after_move, generic site
- const fake=path.join(dir,'fake-ytdlp');
- fs.writeFileSync(fake,`#!/bin/sh
-while [ $# -gt 0 ]; do if [ "$1" = "-P" ]; then shift; D="$1"; fi; shift; done
-mkdir -p "$D"
-printf 'vid' > "$D/Generic Title [xyz789].mkv"
-echo "[download] Destination: Generic Title [xyz789].webm"
-echo "OMARDM_FILE:$D/Generic Title [xyz789].mkv"
+ // .js fake: Windows cannot spawn shebang scripts (ENOENT);
+ // spawn-tool.js runs .js tools via Node on every platform.
+ const fake=path.join(dir,'fake-ytdlp.js');
+ fs.writeFileSync(fake,`
+const fs=require('fs'),path=require('path');
+const a=process.argv.slice(2);
+const D=a[a.indexOf('-P')+1];
+fs.mkdirSync(D,{recursive:true});
+fs.writeFileSync(path.join(D,'Generic Title [xyz789].mkv'),'vid');
+console.log('[download] Destination: Generic Title [xyz789].webm');
+console.log('OMARDM_FILE:'+path.join(D,'Generic Title [xyz789].mkv'));
 `);
- fs.chmodSync(fake,0o755);
  const yt=new YoutubeManager({ytdlpPath:fake,ffmpegPath:'',defaultDir:dir});
  const item=yt.add('https://adult.example/video/xyz789',{});
  assert.strictEqual(item.source,'media');
@@ -55,9 +58,8 @@ echo "OMARDM_FILE:$D/Generic Title [xyz789].mkv"
  assert(fs.existsSync(done.filepath));
  console.log('PASS generic download + filepath');
  // unsupported -> event for direct fallback
- const fake2=path.join(dir,'fake2');
- fs.writeFileSync(fake2,'#!/bin/sh\necho "ERROR: Unsupported URL: https://x.example/page" >&2\nexit 1\n');
- fs.chmodSync(fake2,0o755);
+ const fake2=path.join(dir,'fake2.js');
+ fs.writeFileSync(fake2,'console.error("ERROR: Unsupported URL: https://x.example/page");process.exit(1);\n');
  const yt2=new YoutubeManager({ytdlpPath:fake2,ffmpegPath:'',defaultDir:dir});
  const got=new Promise(res=>yt2.on('unsupported',res));
  yt2.add('https://x.example/page',{});
