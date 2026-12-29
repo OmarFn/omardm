@@ -7,6 +7,37 @@ const REPO = 'OmarFn/omardm';
 const API_LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
 const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
 const SITE = 'https://omarfn.github.io/omardm/';
+const LATEST_PAGE = `https://github.com/${REPO}/releases/latest`;
+/* GitHub's API returns HTTP 403 when a request has no User-Agent, and
+   unauthenticated API calls are also rate-limited to 60/hour per IP
+   (another 403). So: always send an explicit User-Agent + Accept, and
+   prefer the non-API /releases/latest redirect (not rate-limited) for
+   the version check, using the API only as a fallback. */
+function userAgent(version){return `OmarDM/${version||'0.0.0'} (+https://github.com/${REPO})`;}
+function githubHeaders(version){return {
+  'User-Agent': userAgent(version),
+  'Accept': 'application/vnd.github+json',
+  'X-GitHub-Api-Version': '2022-11-28',
+};}
+function tagFromLocation(loc){
+  const m=/\/releases\/tag\/([^/?#]+)/.exec(String(loc||''));
+  return m?decodeURIComponent(m[1]):'';
+}
+function assetUrl(tag,name){return `https://github.com/${REPO}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;}
+/* Release assets follow a fixed naming scheme (see release.yml), so a
+   tag alone is enough to build the download/checksum URLs without
+   touching the rate-limited API. */
+function summarizeTag(tag,current){
+  const latest=String(tag||'').replace(/^v/i,'');
+  if(!latest) return {available:false,current,latest:'',error:'No release found'};
+  const t='v'+latest;
+  return {available:compareVersions(latest,current)>0,current,latest,
+    name:'OmarDM '+t,notes:'',
+    page:`https://github.com/${REPO}/releases/tag/${t}`,publishedAt:'',
+    setup:{name:`OmarDM-Setup-${latest}.exe`,url:assetUrl(t,`OmarDM-Setup-${latest}.exe`),size:0},
+    sums:{name:'SHA256SUMS.txt',url:assetUrl(t,'SHA256SUMS.txt')},
+    extension:{name:`OmarDM-Extension-${latest}.zip`,url:assetUrl(t,`OmarDM-Extension-${latest}.zip`)}};
+}
 function parseVersion(v){return String(v||'').replace(/^v/i,'').split(/[.+-]/).map(x=>parseInt(x,10)||0);}
 function compareVersions(a,b){const x=parseVersion(a),y=parseVersion(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)?1:-1;}return 0;}
 function pickAssets(release){
@@ -30,7 +61,8 @@ function summarize(release,current){
 function parseSums(text,name){
   for(const line of String(text||'').split(/\r?\n/)){
     const m=/^([a-f0-9]{64})\s+\*?(.+)$/i.exec(line.trim());
-    const base=m[2].trim().replace(/\\/g,'/').split('/').pop().toLowerCase(); if(m&&base===String(name).toLowerCase())return m[1].toLowerCase();
+    if(!m)continue;
+    const base=m[2].trim().replace(/\\/g,'/').split('/').pop().toLowerCase(); if(base===String(name).toLowerCase())return m[1].toLowerCase();
   } return '';
 }
-module.exports={REPO,API_LATEST,RELEASES_PAGE,SITE,compareVersions,pickAssets,summarize,parseSums};
+module.exports={REPO,API_LATEST,RELEASES_PAGE,LATEST_PAGE,SITE,userAgent,githubHeaders,tagFromLocation,assetUrl,summarizeTag,compareVersions,pickAssets,summarize,parseSums};

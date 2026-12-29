@@ -126,3 +126,9 @@ GitHub, Wikipedia), live tab/bookmark pills, glass tab chrome,
 glowing secure address bar, animated loading progress, and a
 shining Download-media button. Downloads controls hide while
 OmarWeb owns the stage. Publisher: MD Omar Faruque.
+
+## v2.8.1 notes — update check HTTP 403 fix
+
+- Update check no longer depends on the rate-limited GitHub API (60 unauthenticated calls/hour per IP, answered with HTTP 403): it reads the `/releases/latest` redirect tag and builds the fixed asset URLs.
+- Every GitHub request sends an explicit `User-Agent: OmarDM/<version> (+https://github.com/OmarFn/omardm)`; the API fallback also sends `Accept: application/vnd.github+json` and `X-GitHub-Api-Version`.
+- A 403 now shows GitHub's own message / rate-limit reset time instead of a bare status code.

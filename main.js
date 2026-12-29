@@ -25,7 +25,7 @@ const updater = require('./updater');
 const omarweb = require('./omarweb');
 const { execFileSync, execFile } = require('child_process');
 
-const VERSION = '2.8.0';
+const VERSION = '2.8.1';
 const PUBLISHER = 'MD Omar Faruque';
 let win = null, tray = null, quitting = false;
 const userData = () => app.getPath('userData');
@@ -342,23 +342,67 @@ function startBridge() {
 }
 
 /* ---------- updates: yt-dlp for real, OmarDM honestly ---------- */
-function httpsGet(url, redirects = 0) {
+function httpsGet(url, redirects = 0, extraHeaders) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'OmarDM/' + VERSION } }, res => {
+    // Explicit User-Agent on every request: GitHub answers HTTP 403
+    // to requests without one.
+    const headers = { 'User-Agent': updater.userAgent(VERSION), ...(extraHeaders || {}) };
+    https.get(url, { headers }, res => {
       if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location && redirects < 8) {
         res.resume();
-        return resolve(httpsGet(new URL(res.headers.location, url).toString(), redirects + 1));
+        return resolve(httpsGet(new URL(res.headers.location, url).toString(), redirects + 1, extraHeaders));
       }
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode + ' from ' + url)); }
+      if (res.statusCode !== 200) {
+        // Keep GitHub's own explanation (e.g. API rate limit) instead
+        // of a bare "HTTP 403".
+        const chunks = [];
+        res.on('data', c => { if (Buffer.concat(chunks).length < 4096) chunks.push(c); });
+        res.on('end', () => {
+          let detail = '';
+          try { detail = JSON.parse(Buffer.concat(chunks).toString('utf8')).message || ''; } catch {}
+          const reset = res.headers['x-ratelimit-reset'];
+          if (res.statusCode === 403 && reset && +reset * 1000 > Date.now())
+            detail = (detail ? detail + ' ' : '') + 'Try again after ' + new Date(+reset * 1000).toLocaleTimeString() + '.';
+          reject(new Error('HTTP ' + res.statusCode + ' from ' + url + (detail ? ' — ' + detail : '')));
+        });
+        res.on('error', reject);
+        return;
+      }
       resolve(res);
     }).on('error', reject);
   });
 }
-async function httpsGetText(url) {
-  const res = await httpsGet(url);
+async function httpsGetText(url, extraHeaders) {
+  const res = await httpsGet(url, 0, extraHeaders);
   const chunks = [];
   for await (const c of res) chunks.push(c);
   return Buffer.concat(chunks).toString('utf8');
+}
+/* Latest OmarDM release, without depending on the rate-limited
+   GitHub API: /releases/latest redirects to /releases/tag/vX.Y.Z and
+   asset names are fixed, so the tag is all we need. The API (with
+   proper User-Agent/Accept headers) is only a fallback. */
+let updateCache = { at: 0, info: null };
+async function latestReleaseInfo(force) {
+  if (!force && updateCache.info && Date.now() - updateCache.at < 10 * 60 * 1000) return updateCache.info;
+  let info = null, firstError = null;
+  try {
+    const tag = await new Promise((resolve, reject) => {
+      https.get(updater.LATEST_PAGE, { headers: { 'User-Agent': updater.userAgent(VERSION) } }, res => {
+        res.resume();
+        resolve(updater.tagFromLocation(res.headers.location || ''));
+      }).on('error', reject);
+    });
+    if (tag) info = updater.summarizeTag(tag, VERSION);
+  } catch (e) { firstError = e; }
+  if (!info) {
+    try {
+      const rel = JSON.parse(await httpsGetText(updater.API_LATEST, updater.githubHeaders(VERSION)));
+      info = updater.summarize(rel, VERSION);
+    } catch (e) { throw firstError || e; }
+  }
+  updateCache = { at: Date.now(), info };
+  return info;
 }
 function ytdlpVersion() {
   return new Promise(resolve => {
@@ -374,7 +418,7 @@ async function checkUpdates() {
     // The release tag is in the redirect target of /releases/latest.
     latest = await new Promise((resolve, reject) => {
       https.get('https://github.com/yt-dlp/yt-dlp/releases/latest',
-        { headers: { 'User-Agent': 'OmarDM/' + VERSION } }, res => {
+        { headers: { 'User-Agent': updater.userAgent(VERSION) } }, res => {
           res.resume();
           const loc = res.headers.location || '';
           const m = /\/tag\/([\w.-]+)/.exec(loc);
@@ -384,8 +428,7 @@ async function checkUpdates() {
   } catch (e) { error = e.message; }
   let appInfo;
   try {
-    const rel = JSON.parse(await httpsGetText(updater.API_LATEST));
-    appInfo = updater.summarize(rel, VERSION);
+    appInfo = await latestReleaseInfo();
     appInfo.message = appInfo.available
       ? `OmarDM v${appInfo.latest} available (you have v${VERSION}). Click Update OmarDM.`
       : `OmarDM is up to date (v${VERSION}).`;
@@ -427,8 +470,7 @@ async function updateYtdlp() {
 
 
 async function installAppUpdate() {
-  const rel = JSON.parse(await httpsGetText(updater.API_LATEST));
-  const info = updater.summarize(rel, VERSION);
+  const info = await latestReleaseInfo(true);
   if (!info.available) return { ok:false, message:'Already up to date (v'+VERSION+')' };
   if (!info.setup) throw new Error('Release v'+info.latest+' has no OmarDM Setup .exe asset');
   const dir = path.join(userData(), 'updates'); fs.mkdirSync(dir,{recursive:true});
@@ -635,7 +677,7 @@ else {
     setupBrowserSession(); createWindow(); createTray(); startBridge(); schedulerTick(); push();
     ytdlpVersion().then(v => { if (v) log('INFO', 'yt-dlp ' + v); });
     setTimeout(async () => { try {
-      const info = updater.summarize(JSON.parse(await httpsGetText(updater.API_LATEST)), VERSION);
+      const info = await latestReleaseInfo();
       if (info.available) {
         log('INFO', 'OmarDM update available v'+info.latest);
         if (win && !win.isDestroyed()) win.webContents.send('app:update-available', info);
