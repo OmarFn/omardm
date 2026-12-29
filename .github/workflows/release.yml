@@ -1,0 +1,198 @@
+name: Release OmarDM
+
+# Publish a release either by pushing a version tag, e.g.:
+#   git tag v2.4.0 && git push origin v2.4.0
+# or by bumping "version" in package.json on main: if no release
+# v<version> exists yet, this workflow builds it and creates the
+# tag + GitHub Release itself. A main push also rebuilds when the
+# release exists but has no installer (.exe) asset yet, so an empty
+# placeholder release gets its assets filled in. Once an installer
+# asset exists, main pushes never rebuild that release.
+
+on:
+  push:
+    tags:
+      - "v*"
+    branches: [main]
+    paths:
+      - "package.json"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # required to create the tag + GitHub Release
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    name: Build Windows installer and publish release
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $version = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          }
+          Write-Host "OmarDM version: $version"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+
+      - name: Skip if this release already has an installer (main pushes only)
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exists = "false"
+          if ("${{ github.ref_type }}" -ne "tag") {
+            $json = gh release view "${{ steps.ver.outputs.tag }}" --repo "${{ github.repository }}" --json assets 2>$null
+            if ($LASTEXITCODE -eq 0 -and $json) {
+              $assets = ($json | ConvertFrom-Json).assets
+              if ($assets | Where-Object { $_.name -like "*.exe" }) { $exists = "true" }
+            }
+          }
+          Write-Host "Release ${{ steps.ver.outputs.tag }} already has an installer: $exists"
+          "exists=$exists" >> $env:GITHUB_OUTPUT
+          exit 0
+
+      - name: Set up Node.js
+        if: steps.check.outputs.exists != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Restore binary artwork (logo/icons)
+        if: steps.check.outputs.exists != 'true'
+        run: node scripts/restore-assets.js
+
+      - name: Set version in package.json
+        if: steps.check.outputs.exists != 'true'
+        shell: pwsh
+        run: npm version "${{ steps.ver.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      - name: Install dependencies
+        if: steps.check.outputs.exists != 'true'
+        run: npm ci
+
+      - name: Run tests
+        if: steps.check.outputs.exists != 'true'
+        run: npm test
+
+      # electron-builder.yml bundles bin/yt-dlp.exe and bin/ffmpeg.exe as
+      # extraResources. They are not committed to the repo (large binaries),
+      # so fetch them here for a complete installer.
+      - name: Fetch bundled yt-dlp / ffmpeg if missing
+        if: steps.check.outputs.exists != 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          if (-not (Test-Path bin/yt-dlp.exe)) {
+            Invoke-WebRequest "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile bin/yt-dlp.exe
+          }
+          if (-not (Test-Path bin/ffmpeg.exe)) {
+            Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
+            Expand-Archive "$env:RUNNER_TEMP\ffmpeg.zip" -DestinationPath "$env:RUNNER_TEMP\ffmpeg" -Force
+            $ffmpeg = Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+            Copy-Item $ffmpeg.FullName bin/ffmpeg.exe
+          }
+          if (-not (Test-Path bin/ffmpeg-LICENSE.txt)) {
+            "ffmpeg is licensed under the LGPL/GPL. See https://ffmpeg.org/legal.html" | Out-File bin/ffmpeg-LICENSE.txt -Encoding utf8
+          }
+          Get-ChildItem bin
+
+      # Preferred: a proper NSIS installer via electron-builder.
+      # electron-builder.yml sets win.target: dir (local makensis flow);
+      # --win nsis overrides it for CI releases.
+      - name: Build NSIS installer (electron-builder)
+        id: nsis
+        if: steps.check.outputs.exists != 'true'
+        continue-on-error: true
+        run: npx electron-builder --win nsis --publish never
+
+      # Fallback: if the NSIS build is unavailable/fails, build the
+      # unpacked app (dist/win-unpacked) and ship it as a zip instead,
+      # so a release always has a downloadable asset.
+      - name: Fallback build (unpacked app)
+        if: steps.check.outputs.exists != 'true' && steps.nsis.outcome != 'success'
+        run: npx electron-builder --win dir --publish never
+
+      - name: Package extension, rename installer, checksums
+        if: steps.check.outputs.exists != 'true'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $installer = Get-ChildItem dist -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($installer -and $installer.Name -ne "OmarDM-Setup-$version.exe") {
+            Rename-Item $installer.FullName "OmarDM-Setup-$version.exe"
+          }
+          if (Test-Path extension) {
+            Compress-Archive -Path extension\* -DestinationPath "dist/OmarDM-Extension-$version.zip" -Force
+          }
+          $installer = Get-ChildItem dist -Filter *.exe -ErrorAction SilentlyContinue
+          if (-not $installer -and (Test-Path dist/win-unpacked)) {
+            Compress-Archive -Path dist/win-unpacked\* -DestinationPath "dist/OmarDM-$version-win-unpacked.zip" -Force
+          }
+          $lines = Get-ChildItem dist -File | Where-Object { $_.Extension -in ".exe", ".zip" } | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          }
+          $lines | Out-File dist/SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem dist
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Verify something is being released
+        if: steps.check.outputs.exists != 'true'
+        shell: pwsh
+        run: |
+          $assets = Get-ChildItem dist -File | Where-Object { $_.Extension -in ".exe", ".zip" }
+          if (-not $assets) { throw "No .exe or .zip found in dist/ - refusing to publish an empty release." }
+          $assets | ForEach-Object { Write-Host "Release asset: $($_.Name) ($([math]::Round($_.Length/1MB,1)) MB)" }
+
+      - name: Create GitHub Release (creates the tag if needed)
+        if: steps.check.outputs.exists != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: OmarDM ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          files: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          body: |
+            ## OmarDM ${{ steps.ver.outputs.tag }}
+
+            **Publisher: MD Omar Faruque**
+
+            Professional Windows download manager: multi-thread segmented
+            downloading, high-priority unlimited-speed downloads, pause/resume,
+            scheduler, checksum verification, an IDM-style browser
+            toolbar on videos on any website, 8K60-to-8K30 re-encoding,
+            and the fancy OmarWeb browser section.
+
+            ### Install
+            1. Download `OmarDM-Setup-${{ steps.ver.outputs.version }}.exe` below and run it.
+               (Unsigned for now, so SmartScreen may show
+               **More info -> Run anyway**. Installs per-user, no admin needed.)
+            2. Optional browser extension: open OmarDM -> **Extension ->
+               Open extension folder**, then Chrome/Edge -> Extensions ->
+               Developer mode -> **Load unpacked** -> choose that folder.
+               A standalone extension zip is attached to this release too.
+
+            Upgrading keeps your settings and download list.
+            Installed OmarDM checks this release feed for updates.
