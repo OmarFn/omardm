@@ -1,27 +1,418 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OmarDM</title>
-<meta name="description" content="OmarDM - download the OmarDM source package.">
+<title>OmarDM — Professional Download Manager for Windows | MD Omar Faruque</title>
+<meta name="description" content="OmarDM by MD Omar Faruque: a premium navy-and-gold Windows download manager with multi-thread segmented downloading, pause/resume, scheduler, checksum verification, and an IDM-style browser toolbar for videos on any website.">
+<meta name="author" content="MD Omar Faruque">
+<meta name="theme-color" content="#071426">
+<link rel="icon" href="logo.png" type="image/png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OmarDM — Professional Download Manager for Windows">
+<meta property="og:description" content="Multi-thread downloads, pause/resume, scheduler, checksum, and an IDM-style toolbar on videos across the web. Publisher: MD Omar Faruque.">
+<meta property="og:image" content="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1117;color:#e6edf3}
-main{max-width:640px;padding:48px 24px;text-align:center}
-h1{font-size:3rem;margin:0 0 12px}
-p{color:#9da7b3;line-height:1.6}
-a.button{display:inline-block;margin-top:24px;padding:14px 28px;border-radius:999px;background:#238636;color:#fff;font-weight:600;text-decoration:none}
-a.button:hover{background:#2ea043}
-.small{font-size:.9rem;margin-top:16px}
-.small a{color:#58a6ff}
+:root{
+  --navy:#071426;--navy2:#0b1e38;--navy3:#10294a;--ink:#eaf0f8;--muted:#a9b8cc;
+  --gold:#d4af37;--gold2:#f0d27a;--line:rgba(212,175,55,.28);--card:rgba(16,41,74,.72);
+  --radius:20px;--max:1180px;
+}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,"Hind Siliguri",system-ui,sans-serif;color:var(--ink);
+  background:
+    radial-gradient(900px 520px at 85% -5%,rgba(212,175,55,.16),transparent 60%),
+    radial-gradient(800px 600px at -10% 20%,rgba(31,78,140,.35),transparent 60%),
+    linear-gradient(180deg,var(--navy) 0%,#08182f 55%,var(--navy) 100%);
+  line-height:1.65}
+a{color:var(--gold2)}img{max-width:100%}
+.wrap{width:min(var(--max),calc(100% - 40px));margin:0 auto}
+header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
+  background:rgba(7,20,38,.82);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:28px;padding:14px 0}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);margin-right:auto}
+.brand img{width:44px;height:44px;border-radius:11px;border:1px solid var(--line)}
+.brand b{font-size:1.25rem;letter-spacing:.02em}.brand small{display:block;color:var(--muted);font-weight:500;font-size:.72rem}
+.nav nav{display:flex;gap:24px}.nav nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.95rem}
+.nav nav a:hover{color:var(--gold2)}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 24px;border-radius:999px;
+  font-weight:800;text-decoration:none;border:1px solid var(--gold);transition:.2s}
+.btn-gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1405;
+  box-shadow:0 10px 30px rgba(212,175,55,.28)}
+.btn-gold:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(212,175,55,.36)}
+.btn-ghost{color:var(--ink);border-color:rgba(234,240,248,.35);background:rgba(255,255,255,.04)}
+.btn-ghost:hover{border-color:var(--gold);color:var(--gold2)}
+.btn-sm{padding:10px 18px}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;padding:84px 0 72px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;color:var(--gold2);font-weight:800;
+  letter-spacing:.14em;text-transform:uppercase;font-size:.76rem;border:1px solid var(--line);
+  padding:7px 14px;border-radius:999px;background:rgba(212,175,55,.07)}
+h1,h2{font-family:Fraunces,Georgia,serif;line-height:1.12;margin:0}
+h1{font-size:clamp(2.6rem,5.4vw,4.3rem);margin:22px 0 18px}
+h1 .gold,h2 .gold{color:var(--gold2)}
+.lead{color:var(--muted);font-size:1.14rem;max-width:36rem;margin:0 0 30px}
+.cta{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.meta{margin-top:20px;color:var(--muted);font-size:.92rem}
+.meta b{color:var(--ink)}
+.stats{display:flex;gap:34px;margin-top:38px;flex-wrap:wrap}
+.stats div b{display:block;font-size:1.5rem;color:var(--gold2)}
+.stats div span{color:var(--muted);font-size:.85rem}
+/* App preview (screenshot placeholder — replace .shot-body with a real screenshot <img> later) */
+.shot{background:linear-gradient(160deg,var(--navy3),var(--navy2));border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:0 34px 80px rgba(0,0,0,.5);overflow:hidden}
+.shot-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.dot{width:11px;height:11px;border-radius:50%}.dot.r{background:#e0655f}.dot.y{background:#e5c15c}.dot.g{background:#63c184}
+.shot-bar span{margin-left:8px;color:var(--muted);font-size:.85rem;font-weight:600}
+.shot-body{padding:26px}
+.shot-head{display:flex;gap:16px;align-items:center;margin-bottom:22px}
+.shot-head img{width:64px;height:64px;border-radius:15px;border:1px solid var(--line)}
+.shot-head b{font-size:1.2rem}.shot-head small{display:block;color:var(--muted)}
+.row{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.row-top{display:flex;justify-content:space-between;gap:12px;font-size:.9rem;font-weight:600}
+.row-top span:last-child{color:var(--gold2);white-space:nowrap}
+.segments{display:flex;gap:3px;margin-top:10px}
+.segments i{height:7px;flex:1;border-radius:99px;background:rgba(255,255,255,.14)}
+.segments i.done{background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.row small{color:var(--muted)}
+.shot-note{padding:0 26px 20px;color:var(--muted);font-size:.8rem}
+section{padding:72px 0}
+.sec-head{max-width:44rem;margin-bottom:42px}
+.sec-head h2{font-size:clamp(1.9rem,3.6vw,2.7rem);margin:16px 0 12px}
+.sec-head p{color:var(--muted);margin:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:var(--card);border:1px solid rgba(255,255,255,.09);border-radius:var(--radius);padding:28px;transition:.2s}
+.card:hover{border-color:var(--line);transform:translateY(-3px)}
+.icon{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;margin-bottom:16px;
+  background:rgba(212,175,55,.12);border:1px solid var(--line);color:var(--gold2)}
+.icon svg{width:24px;height:24px}
+.card h3{margin:0 0 8px;font-size:1.08rem}.card p{margin:0;color:var(--muted);font-size:.96rem}
+.band{background:linear-gradient(135deg,rgba(212,175,55,.14),rgba(16,41,74,.85));
+  border:1px solid var(--line);border-radius:26px;padding:44px;display:grid;
+  grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.band h2{font-size:clamp(1.7rem,3vw,2.3rem);margin-bottom:12px}
+.band p{color:var(--muted)}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:14px;margin-bottom:16px;color:var(--muted)}
+.steps li::before{content:counter(s);flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  background:var(--gold);color:#1a1405;font-weight:800;font-size:.9rem}
+.steps b{color:var(--ink)}
+code{background:rgba(255,255,255,.08);padding:2px 7px;border-radius:6px;font-size:.9em;color:var(--gold2)}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.shots figure{margin:0;background:var(--card);border:1px solid rgba(255,255,255,.09);border-radius:var(--radius);overflow:hidden}
+.shots .ph{aspect-ratio:16/10;display:grid;place-items:center;background:
+  radial-gradient(300px 180px at 50% 0%,rgba(212,175,55,.18),transparent),var(--navy2)}
+.shots .ph img{width:96px;height:96px;border-radius:22px;border:1px solid var(--line)}
+.shots figcaption{padding:16px 20px;color:var(--muted);font-size:.92rem}
+.shots figcaption b{color:var(--ink);display:block}
+details{background:var(--card);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:20px 24px;margin-bottom:12px}
+summary{cursor:pointer;font-weight:700}
+details p{color:var(--muted);margin:12px 0 0}
+.bn{font-family:"Hind Siliguri",Inter,sans-serif}
+footer{border-top:1px solid var(--line);padding:44px 0 56px;color:var(--muted)}
+.foot{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.foot .brand{margin-right:auto}
+.foot a{color:var(--muted);text-decoration:none}.foot a:hover{color:var(--gold2)}
+.foot ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.copy{margin-top:30px;font-size:.88rem;border-top:1px solid rgba(255,255,255,.08);padding-top:20px}
+@media(max-width:900px){
+  .hero,.band{grid-template-columns:1fr}
+  .grid,.shots{grid-template-columns:1fr 1fr}
+  .nav nav{display:none}
+}
+@media(max-width:600px){
+  .grid,.shots{grid-template-columns:1fr}
+  .hero{padding:52px 0}.band{padding:28px}
+  .stats{gap:22px}
+}
 </style>
 </head>
 <body>
-<main>
-<h1>OmarDM</h1>
-<p>Welcome to OmarDM. Download the OmarDM source package below.</p>
-<a class="button" href="omardm-source.zip" download>Download OmarDM</a>
-<p class="small">Source repository: <a href="https://github.com/OmarFn/omardm">github.com/OmarFn/omardm</a></p>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#">
+      <img src="logo.png" alt="OmarDM logo">
+      <span><b>OmarDM</b><small>by MD Omar Faruque</small></span>
+    </a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#extension">Browser Extension</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-gold btn-sm" href="https://github.com/OmarFn/omardm/releases/latest">Download</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div>
+      <span class="eyebrow">Windows Download Manager</span>
+      <h1>Downloads, at full speed. <span class="gold">Under your control.</span></h1>
+      <p class="lead">OmarDM splits every file into up to 64 parallel segments, resumes
+      exactly where it stopped, and puts an IDM-style download toolbar on videos
+      across the web — all in a calm, professional navy-and-gold interface.</p>
+      <div class="cta">
+        <a class="btn btn-gold" href="https://github.com/OmarFn/omardm/releases/latest">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 5-5m-5 5-5-5"/><path d="M4 21h16"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/OmarFn/omardm">View on GitHub</a>
+      </div>
+      <p class="meta">Free · Windows 10 / 11 (64-bit) · Publisher: <b>MD Omar Faruque</b></p>
+      <div class="stats">
+        <div><b>64</b><span>max connections / file</span></div>
+        <div><b>32</b><span>connections by default</span></div>
+        <div><b>0</b><span>accounts, ads or tracking</span></div>
+      </div>
+    </div>
+
+    <!-- Screenshot placeholder: replace .shot-body with a real app screenshot when available -->
+    <div class="shot" role="img" aria-label="OmarDM app preview illustration">
+      <div class="shot-bar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span>OmarDM</span></div>
+      <div class="shot-body">
+        <div class="shot-head">
+          <img src="logo.png" alt="">
+          <div><b>OmarDM</b><small>Professional download manager · MD Omar Faruque</small></div>
+        </div>
+        <div class="row">
+          <div class="row-top"><span>ubuntu-24.04-desktop-amd64.iso</span><span>82%</span></div>
+          <div class="segments"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i></i><i></i></div>
+          <small>48.6 MB/s · 32 segments · 1 min 12 s left</small>
+        </div>
+        <div class="row">
+          <div class="row-top"><span>lecture-recording.mp4</span><span>45%</span></div>
+          <div class="segments"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <small>12.4 MB/s · paused-safe resume · checksum on finish</small>
+        </div>
+        <div class="row">
+          <div class="row-top"><span>design-assets.zip</span><span>Scheduled</span></div>
+          <div class="segments"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <small>Starts tonight, 2:00 AM · category: Compressed</small>
+        </div>
+      </div>
+      <p class="shot-note">Preview illustration. Real screenshots will replace this panel.</p>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <div class="sec-head">
+      <span class="eyebrow">Features</span>
+      <h2>Everything a download manager <span class="gold">should do</span></h2>
+      <p>Built for real connections in the real world: unstable lines, big files,
+      overnight queues, and files you need to trust when they land.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></div>
+        <h3>Multi-thread segmented downloads</h3>
+        <p>32 connections per file by default, up to 64. Every segment gets its own
+        progress bar, so you can see exactly how the file is coming together.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></div>
+        <h3>Pause &amp; resume that survives</h3>
+        <p>Close the app, restart the PC — each segment keeps its place. On resume,
+        OmarDM validates the file on the server first, so a changed file restarts
+        cleanly instead of being stitched into a corrupt one.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9z"/></svg></div>
+        <h3>IDM-style toolbar on any site</h3>
+        <p>The browser extension floats a small OmarDM pill over videos on
+        <b>any website</b> — not just one platform. One click, pick a quality,
+        and the download starts in OmarDM with full pause/resume.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <h3>Scheduler &amp; priority queue</h3>
+        <p>Start downloads at a chosen date and time, or set a daily download
+        window for off-peak hours. High / normal / low priority decides what
+        runs first.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>Checksum verification</h3>
+        <p>SHA-256 (or SHA-1 / MD5) computed when a download finishes. Paste the
+        expected digest and OmarDM flags any mismatch as an error — no silent
+        corruption.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+        <h3>Categories, batch add &amp; speed limits</h3>
+        <p>Video, audio, documents, compressed, programs, images — with your own
+        extension rules. Paste many URLs at once, cap speed per download or
+        globally, and watch live speed, ETA and the speed graph.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg></div>
+        <h3>Any link, handled properly</h3>
+        <p>Direct files download segmented. Page links go through a media
+        extractor (including HLS/DASH streams), with an honest fallback to a
+        direct download when a page cannot be extracted.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg></div>
+        <h3>Quiet, professional desktop app</h3>
+        <p>System tray, clipboard watcher, drag &amp; drop links, desktop
+        notifications, start-with-Windows, dark and light themes, rotating logs
+        with an in-app viewer.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <h3>Honest updates</h3>
+        <p>The bundled media engine updates for real from its official releases,
+        SHA-256 verified before install. No fake “you are up to date” — OmarDM
+        itself updates by running the newest Setup, settings kept.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXTENSION -->
+  <section id="extension">
+    <div class="band">
+      <div>
+        <span class="eyebrow">Browser Extension</span>
+        <h2>One click from the browser, <span class="gold">full power in OmarDM</span></h2>
+        <p>Right-click any link or media and choose “Download with OmarDM”, or use
+        the floating toolbar that appears over videos on any website. The
+        extension talks only to OmarDM on your own PC (127.0.0.1) — your browsing
+        is never sent anywhere else.</p>
+        <p class="bn">ব্রাউজারে ভিডিওর ওপরে ছোট্ট OmarDM বাটন আসবে — ক্লিক করলেই
+        কোয়ালিটি বেছে ডাউনলোড শুরু। যেকোনো ওয়েবসাইটে কাজ করে।</p>
+        <a class="btn btn-gold" href="https://github.com/OmarFn/omardm/releases/latest">Get OmarDM + Extension</a>
+      </div>
+      <ol class="steps">
+        <li><span><b>Install OmarDM</b> and open it once.</span></li>
+        <li><span>In OmarDM, click <b>Extension → Open extension folder</b>.</span></li>
+        <li><span>In Chrome or Edge, open <code>chrome://extensions</code>, turn on
+          <b>Developer mode</b>, click <b>Load unpacked</b> and choose that folder.</span></li>
+        <li><span>Open any video page — the <b>OmarDM pill</b> appears on the player.
+          Pick a quality and the download starts.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- SCREENSHOTS -->
+  <section id="screenshots">
+    <div class="sec-head">
+      <span class="eyebrow">Screenshots</span>
+      <h2>A calm interface for <span class="gold">serious downloading</span></h2>
+      <p>Screenshot placeholders below — real captures of the current release
+      will be dropped in here.</p>
+    </div>
+    <div class="shots">
+      <figure>
+        <div class="ph"><img src="logo.png" alt="OmarDM main window placeholder"></div>
+        <figcaption><b>Main window</b>Segment bars, live speed and ETA for every download.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph"><img src="logo.png" alt="OmarDM browser toolbar placeholder"></div>
+        <figcaption><b>Browser toolbar</b>The OmarDM pill over a video, with quality choices and file sizes.</figcaption>
+      </figure>
+      <figure>
+        <div class="ph"><img src="logo.png" alt="OmarDM settings placeholder"></div>
+        <figcaption><b>Settings</b>Scheduler, speed limits, categories, checksum and themes.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <div class="sec-head">
+      <span class="eyebrow">FAQ</span>
+      <h2>Questions, <span class="gold">answered plainly</span></h2>
+    </div>
+    <details>
+      <summary>Is OmarDM free?</summary>
+      <p>Yes. OmarDM is free to download and use, with no account, no ads and no
+      tracking. It is published by MD Omar Faruque.</p>
+    </details>
+    <details>
+      <summary>Windows shows a SmartScreen warning. Is it safe?</summary>
+      <p>The installer is not code-signed yet, so SmartScreen may show
+      “Windows protected your PC”. Click <b>More info → Run anyway</b>. OmarDM
+      installs per-user (no admin rights needed) and only ever connects to the
+      servers you ask it to download from.</p>
+    </details>
+    <details>
+      <summary>Which Windows versions are supported?</summary>
+      <p>Windows 10 and Windows 11, 64-bit. Downloads go to
+      <code>Downloads\OmarDM</code> by default and the folder can be changed in Settings.</p>
+    </details>
+    <details>
+      <summary>How do I update OmarDM?</summary>
+      <p>Download the newest Setup from the
+      <a href="https://github.com/OmarFn/omardm/releases/latest">latest release</a>
+      and run it — your settings and download list are kept. The bundled media
+      engine can also update itself from Settings → About &amp; updates,
+      with SHA-256 verification.</p>
+    </details>
+    <details>
+      <summary>Why is one download not using many connections?</summary>
+      <p>Some servers do not support Range requests, so the file can only be
+      fetched in a single connection, and resume restarts on those servers.
+      OmarDM uses as many segments as the server allows.</p>
+    </details>
+    <details>
+      <summary>Can I download videos from any website?</summary>
+      <p>The extension toolbar appears over videos on any website, and page
+      links are handled through a media extractor where the site supports it.
+      Please only download content you own or have the right to download —
+      many sites' terms do not allow downloading their videos.</p>
+    </details>
+    <details>
+      <summary class="bn">OmarDM কি বাংলায় ব্যবহার করা যাবে?</summary>
+      <p class="bn">ইন্টারফেস এখন ইংরেজিতে, তবে ব্যবহার খুব সহজ: লিংক পেস্ট
+      করুন, ডাউনলোড শুরু করুন, দরকার হলে Pause করে পরে Resume করুন।
+      ব্রাউজার এক্সটেনশন দিয়ে যেকোনো ওয়েবসাইটের ভিডিওর ওপরের OmarDM
+      বাটন থেকে সরাসরি ডাউনলোড করা যায়।</p>
+    </details>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section>
+    <div class="band" style="grid-template-columns:1fr;text-align:center;justify-items:center">
+      <div>
+        <img src="logo.png" alt="OmarDM logo" width="84" height="84" style="border-radius:20px;border:1px solid var(--line)">
+        <h2 style="margin-top:18px">Get OmarDM for Windows</h2>
+        <p>Free · Windows 10 / 11 · Publisher: MD Omar Faruque</p>
+        <a class="btn btn-gold" href="https://github.com/OmarFn/omardm/releases/latest">Download the latest release</a>
+      </div>
+    </div>
+  </section>
+
 </main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <a class="brand" href="#">
+        <img src="logo.png" alt="OmarDM logo">
+        <span><b>OmarDM</b><small>Professional download manager</small></span>
+      </a>
+      <ul>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#extension">Browser Extension</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+      <ul>
+        <li><a href="https://github.com/OmarFn/omardm/releases/latest">Download</a></li>
+        <li><a href="https://github.com/OmarFn/omardm">GitHub repository</a></li>
+        <li><a href="privacy.html">Privacy Policy</a></li>
+      </ul>
+    </div>
+    <p class="copy">© <span id="year">2026</span> MD Omar Faruque. OmarDM is a general-purpose
+    download tool — please use it only for content you have the right to download.</p>
+  </div>
+</footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
 </body>
 </html>
