@@ -1,0 +1,69 @@
+# OmarDM — Microsoft Store (MSIX/appx) build config for electron-builder.
+#
+# Usage (Windows only):
+#   1. Create the Partner Center account and reserve the name "OmarDM"
+#      (see README.md in this folder).
+#   2. Replace identityName and publisher below with the exact values from
+#      Partner Center -> Product management -> Product identity.
+#   3. Build:
+#        npx electron-builder --win appx --config microsoft-store/electron-builder.appx.yml --publish never
+#   4. Upload the .appx from dist/ to the submission. Do NOT sign it
+#      yourself — Microsoft re-signs Store packages during certification.
+#
+# This file mirrors the root electron-builder.yml and only changes the
+# Windows target. Keep the files/extraResources lists in sync with the root
+# config when the app gains new source files.
+
+appId: com.omar.omardm
+copyright: Copyright (c) MD Omar Faruque
+productName: OmarDM
+directories:
+  output: dist
+files:
+  - main.js
+  - preload.js
+  - download-engine.js
+  - youtube.js
+  - core.js
+  - checksum.js
+  - logger.js
+  - paths.js
+  - index.html
+  - styles.css
+  - renderer.js
+  - package.json
+  - build/icon.png
+  - logo.png
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+  - from: extension
+    to: extension
+  - from: bin/yt-dlp.exe
+    to: bin/yt-dlp.exe
+  - from: bin/ffmpeg.exe
+    to: bin/ffmpeg.exe
+  - from: bin/ffmpeg-LICENSE.txt
+    to: bin/ffmpeg-LICENSE.txt
+win:
+  target: appx
+  icon: build/icon.ico
+appx:
+  # --- Fill these two in from Partner Center (Product identity) ---
+  identityName: "REPLACE_WITH_PACKAGE_IDENTITY_NAME"
+  publisher: "CN=REPLACE_WITH_PUBLISHER_ID"
+  # ---------------------------------------------------------------
+  publisherDisplayName: "MD Omar Faruque"
+  applicationId: "OmarDM"
+  displayName: "OmarDM"
+  backgroundColor: "#071426"
+  # runFullTrust: Electron/Win32 app — tray, clipboard watcher, downloads
+  # to a user-chosen folder, and the 127.0.0.1 extension bridge.
+  # internetClient: downloading files from user-provided URLs.
+  capabilities:
+    - runFullTrust
+    - internetClient
+  # Optional: set false if you do not want the app to auto-launch on login
+  # from the Store build (OmarDM already has its own start-with-Windows
+  # setting for the Setup build).
+  # addAutoLaunchExtension: false

@@ -1,0 +1,41 @@
+appId: com.omar.omardm
+copyright: Copyright (c) MD Omar Faruque
+productName: OmarDM
+directories:
+  output: dist
+files:
+  - main.js
+  - preload.js
+  - download-engine.js
+  - youtube.js
+  - reencode.js
+  - core.js
+  - checksum.js
+  - logger.js
+  - paths.js
+  - updater.js
+  - omarweb.js
+  - logger.js
+  - index.html
+  - styles.css
+  - renderer.js
+  - package.json
+  - build/icon.png
+  - logo.png
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+  - from: extension
+    to: extension
+  - from: bin/yt-dlp.exe
+    to: bin/yt-dlp.exe
+  - from: bin/ffmpeg.exe
+    to: bin/ffmpeg.exe
+  - from: bin/ffmpeg-LICENSE.txt
+    to: bin/ffmpeg-LICENSE.txt
+win:
+  target: dir
+  icon: build/icon.ico
+  signAndEditExecutable: false
+nsis:
+  artifactName: OmarDM-Setup-${version}.${ext}

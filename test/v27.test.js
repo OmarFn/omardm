@@ -1,0 +1,13 @@
+const assert=require('assert'),fs=require('fs'),path=require('path');
+const root=path.join(__dirname,'..');const read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const {normalizeInput,isSafeUrl}=require('../omarweb');
+assert.strictEqual(normalizeInput('youtube.com'),'https://youtube.com');
+assert.strictEqual(normalizeInput('omar faruque'),'https://www.google.com/search?q=omar%20faruque');
+assert.ok(isSafeUrl('https://example.com'));assert.ok(!isSafeUrl('file:///etc/passwd'));
+const main=read('main.js'),html=read('index.html'),renderer=read('renderer.js');
+for(const x of ['WebContentsView',"persist:omarweb",'will-download','Download this page media','browser:newTab','setPermissionRequestHandler'])assert.ok(main.includes(x),x);
+for(const x of ['OmarWeb','bwAddress','Download media','Bookmarks / History'])assert.ok(html.includes(x),x);
+assert.ok(renderer.includes('showBrowser'));
+assert.strictEqual(JSON.parse(read('package.json')).version,'2.8.0');
+assert.ok(read('electron-builder.yml').includes('omarweb.js'));
+console.log('v27 OmarWeb tests passed');

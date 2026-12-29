@@ -1,143 +1,231 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OmarDM v2.8 — OmarWeb | Professional Download Manager for Windows</title>
-<meta name="description" content="OmarDM v2.8 on OmarWeb by MD Omar Faruque: a fancy navy-and-gold Windows download manager with multi-thread segmented downloading, pause/resume, scheduler, checksum verification, and an IDM-style video toolbar.">
-<meta name="author" content="MD Omar Faruque">
-<meta name="theme-color" content="#071426">
-<link rel="icon" href="logo.png" type="image/png">
-<meta property="og:type" content="website">
-<meta property="og:title" content="OmarDM v2.8 — OmarWeb">
-<meta property="og:description" content="The fancy OmarWeb home of OmarDM: multi-thread downloads, pause/resume, scheduler, checksum, and an IDM-style toolbar on videos across the web.">
-<meta property="og:image" content="logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--navy:#050f1f;--ink:#eef3fb;--muted:#a9b8cc;--gold:#d4af37;--gold2:#f6dc8a;--violet:#7c5cff;--cyan:#35d3e8;--line:rgba(212,175,55,.3);--card:rgba(16,41,74,.66);--radius:22px;--max:1180px}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;font-family:Inter,"Hind Siliguri",system-ui,sans-serif;color:var(--ink);line-height:1.65;overflow-x:hidden;background:radial-gradient(900px 520px at 88% -5%,rgba(212,175,55,.2),transparent 60%),radial-gradient(850px 620px at -12% 18%,rgba(124,92,255,.28),transparent 62%),radial-gradient(760px 560px at 105% 55%,rgba(53,211,232,.16),transparent 60%),linear-gradient(180deg,var(--navy),#08182f 55%,var(--navy))}
-body::before{content:"";position:fixed;inset:-40%;pointer-events:none;z-index:-1;background:conic-gradient(from 0deg at 50% 50%,transparent,rgba(212,175,55,.07),transparent 22%,rgba(124,92,255,.08),transparent 45%,rgba(53,211,232,.06),transparent 70%);animation:aurora 26s linear infinite}
-@keyframes aurora{to{transform:rotate(360deg)}}@keyframes floaty{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-14px) rotate(1deg)}}
-@keyframes shine{to{background-position:200% center}}@keyframes marquee{to{transform:translateX(-50%)}}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(212,175,55,.45)}100%{box-shadow:0 0 0 16px rgba(212,175,55,0)}}
-a{color:var(--gold2)}img{max-width:100%}.wrap{width:min(var(--max),calc(100% - 40px));margin:0 auto}
-header{position:sticky;top:0;z-index:20;backdrop-filter:blur(16px);background:rgba(5,15,31,.82);border-bottom:1px solid var(--line)}
-.nav{display:flex;align-items:center;gap:26px;padding:13px 0}.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);margin-right:auto}
-.brand img{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);box-shadow:0 8px 24px rgba(212,175,55,.25)}
-.brand b{font-size:1.28rem}.brand small{display:block;color:var(--muted);font-weight:600;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase}
-.nav nav{display:flex;gap:24px}.nav nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.95rem}.nav nav a:hover{color:var(--gold2)}
-.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 25px;border-radius:999px;font-weight:800;text-decoration:none;border:1px solid var(--gold);transition:.25s}
-.btn-gold{background:linear-gradient(110deg,var(--gold2),var(--gold),#fff2c4,var(--gold));background-size:200% auto;color:#1a1405;box-shadow:0 12px 34px rgba(212,175,55,.3);animation:shine 4s linear infinite}
-.btn-gold:hover{transform:translateY(-3px) scale(1.02)}.btn-ghost{color:var(--ink);border-color:rgba(238,243,251,.35);background:rgba(255,255,255,.05)}
-.btn-ghost:hover{border-color:var(--gold);color:var(--gold2);transform:translateY(-2px)}.btn-sm{padding:10px 19px}
-.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;padding:82px 0 64px}
-.eyebrow{display:inline-flex;gap:9px;align-items:center;color:var(--gold2);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.76rem;border:1px solid var(--line);padding:8px 15px;border-radius:999px;background:rgba(212,175,55,.08)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--gold);animation:pulse 1.8s ease-out infinite}
-h1,h2{font-family:Fraunces,Georgia,serif;line-height:1.1;margin:0}h1{font-size:clamp(2.7rem,5.6vw,4.5rem);margin:22px 0 18px}
-.grad{background:linear-gradient(100deg,var(--gold2),#fff3c9,var(--gold),var(--cyan));background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5s linear infinite}
-.lead{color:var(--muted);font-size:1.15rem;max-width:37rem;margin:0 0 30px}.cta{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
-.meta{margin-top:20px;color:var(--muted);font-size:.92rem}.meta b{color:var(--ink)}
-.stats{display:flex;gap:34px;margin-top:38px;flex-wrap:wrap}.stats div b{display:block;font-size:1.55rem;color:var(--gold2)}.stats div span{color:var(--muted);font-size:.86rem}
-.showcase{position:relative;text-align:center}
-.showcase::before{content:"";position:absolute;inset:8% 4%;border-radius:50%;background:radial-gradient(circle,rgba(212,175,55,.32),rgba(124,92,255,.14) 55%,transparent 72%);filter:blur(18px)}
-.showcase img{position:relative;width:min(430px,86%);border-radius:32px;border:1px solid var(--line);box-shadow:0 34px 90px rgba(0,0,0,.55),0 0 70px rgba(212,175,55,.22);animation:floaty 6s ease-in-out infinite}
-.chip{position:absolute;z-index:2;padding:9px 15px;border-radius:999px;background:rgba(8,24,47,.88);border:1px solid var(--line);font-weight:800;font-size:.85rem;backdrop-filter:blur(8px)}
-.chip.a{top:6%;left:0}.chip.b{bottom:9%;right:0;color:var(--gold2)}
-.marquee{overflow:hidden;border-block:1px solid var(--line);background:rgba(212,175,55,.06);padding:13px 0;white-space:nowrap}
-.marquee div{display:inline-block;animation:marquee 26s linear infinite;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.82rem;color:var(--gold2)}
-.marquee span{margin:0 22px}section{padding:74px 0}
-.kicker{color:var(--gold2);font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:.78rem;text-align:center}
-h2{font-size:clamp(2rem,4vw,3rem);text-align:center;margin:12px 0 14px}.sub{color:var(--muted);text-align:center;max-width:44rem;margin:0 auto 44px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-.card{background:linear-gradient(160deg,rgba(255,255,255,.07),var(--card));border:1px solid rgba(238,243,251,.12);border-radius:var(--radius);padding:26px;transition:.3s;backdrop-filter:blur(10px)}
-.card:hover{transform:translateY(-7px);border-color:var(--gold);box-shadow:0 22px 50px rgba(0,0,0,.4),0 0 34px rgba(212,175,55,.14)}
-.card .ico{font-size:1.9rem}.card h3{margin:13px 0 8px;font-size:1.08rem}.card p{margin:0;color:var(--muted);font-size:.94rem}
-.new{background:linear-gradient(135deg,rgba(212,175,55,.14),rgba(124,92,255,.13),rgba(53,211,232,.1));border:1px solid var(--line);border-radius:30px;padding:46px}
-.new .grid{grid-template-columns:repeat(3,1fr)}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.step{text-align:center;padding:30px 24px}.step b.num{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1405;font-size:1.25rem;margin-bottom:14px}
-.download{text-align:center;background:radial-gradient(640px 320px at 50% 0,rgba(212,175,55,.22),transparent 70%),var(--card);border:1px solid var(--line);border-radius:32px;padding:58px 30px}
-details{background:var(--card);border:1px solid rgba(238,243,251,.12);border-radius:16px;padding:19px 23px;margin-bottom:13px}
-summary{cursor:pointer;font-weight:800}details p{color:var(--muted);margin:10px 0 0}
-footer{border-top:1px solid var(--line);padding:42px 0;color:var(--muted);text-align:center}
-.reveal{opacity:0;transform:translateY(26px);transition:.7s ease}.reveal.in{opacity:1;transform:none}
-@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:52px}.grid{grid-template-columns:repeat(2,1fr)}.new .grid,.steps{grid-template-columns:1fr}.nav nav{display:none}.new{padding:30px 20px}}
-@media(max-width:540px){.grid{grid-template-columns:1fr}.chip{display:none}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
-</style>
-</head>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https:">
+<title>OmarDM — Download Manager</title>
+<link rel="stylesheet" href="styles.css"></head>
 <body>
-<header><div class="wrap nav">
-<a class="brand" href="#top"><img src="logo.png" alt="OmarDM logo"><span><b>OmarDM</b><small>OmarWeb · v2.8</small></span></a>
-<nav><a href="#new">What's new</a><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
-<a class="btn btn-gold btn-sm" href="https://github.com/OmarFn/omardm/releases/latest">⬇ Download</a>
-</div></header>
-<main id="top">
-<div class="wrap hero"><div>
-<span class="eyebrow"><span class="dot"></span> OmarWeb presents · v2.8</span>
-<h1>Downloads, dressed in <span class="grad">navy &amp; gold.</span></h1>
-<p class="lead">OmarDM is a professional download manager for Windows by <b>MD Omar Faruque</b> — multi-thread segmented downloading, pause &amp; resume, a scheduler, checksum verification, and an IDM-style toolbar on videos across the web.</p>
-<div class="cta"><a class="btn btn-gold" href="https://github.com/OmarFn/omardm/releases/latest">⬇ Download OmarDM</a><a class="btn btn-ghost" href="https://github.com/OmarFn/omardm">★ View on GitHub</a></div>
-<p class="meta">Latest release on GitHub · <b>Windows</b> · Free &amp; open source (MIT)</p>
-<div class="stats"><div><b>8×</b><span>parallel segments</span></div><div><b>100%</b><span>pause &amp; resume</span></div><div><b>v2.8</b><span>OmarWeb edition</span></div></div>
+<header>
+  <div class="logo">
+    <img class="logo-mark" src="logo.png" alt="OmarDM logo" width="46" height="46">
+    <div><h1>Omar<span>DM</span></h1><p>Professional download manager · <span id="verLabel">v2.8.0</span> · Publisher: MD Omar Faruque</p></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="stSpeed">0 B/s</b><small>Total speed</small></div>
+    <div class="stat"><b id="stActive">0</b><small>Active</small></div>
+    <div class="stat"><b id="stQueued">0</b><small>Queued</small></div>
+    <div class="stat"><b id="stDone">0</b><small>Completed</small></div>
+    <div class="stat"><b id="stBytes">0 B</b><small>Downloaded</small></div>
+    <canvas id="graph" width="170" height="46" title="Speed graph"></canvas>
+  </div>
+</header>
+
+<div class="toolbar">
+  <nav class="section-switch" aria-label="OmarDM sections">
+    <button class="section-tab active" id="btnDownloads" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m6.5 10.5 5.5 5.5 5.5-5.5"/><path d="M4 20h16"/></svg><span>Downloads</span><small>Manager</small></button>
+    <button class="section-tab omarweb-tab" id="btnOmarWeb" aria-pressed="false"><span class="ow-orb-mini"></span><span>OmarWeb</span><small>Browser</small><em>FANCY</em></button>
+  </nav>
+  <button class="btn primary download-only" id="btnAdd">+ Add URL</button>
+  <button class="btn download-only" id="btnBatch">Batch add</button>
+  <button class="btn download-only" id="btnPauseAll">Pause all</button>
+  <button class="btn download-only" id="btnResumeAll">Resume all</button>
+  <button class="btn download-only" id="btnClear">Clear completed</button>
+  <input class="download-only" id="search" placeholder="Search downloads…" aria-label="Search downloads">
+  <select class="download-only" id="sortSel" aria-label="Sort downloads">
+    <option value="newest">Newest first</option>
+    <option value="oldest">Oldest first</option>
+    <option value="name">Name A–Z</option>
+    <option value="size">Largest first</option>
+    <option value="priority">Priority</option>
+    <option value="status">Status</option>
+  </select>
+  <button class="btn download-only" id="btnExport">Export CSV</button>
+  <button class="btn download-only" id="btnExtension">Extension</button>
+  <button class="btn download-only" id="btnLogs">Logs</button>
+  <button class="btn download-only" id="btnSettings">Settings</button>
+  <button class="btn download-only" id="btnTray" title="Minimize to system tray">Tray</button>
 </div>
-<div class="showcase"><span class="chip a">⚡ Multi-thread</span><img src="logo.png" alt="OmarDM navy-and-gold logo"><span class="chip b">✨ OmarWeb v2.8</span></div>
+
+<div id="bulkBar" class="bulk hidden">
+  <span id="bulkCount">0 selected</span>
+  <button class="btn small" data-bulk="pause">Pause</button>
+  <button class="btn small" data-bulk="resume">Resume</button>
+  <button class="btn small danger" data-bulk="remove">Remove from list</button>
+  <button class="btn small ghost" id="bulkClear">Clear selection</button>
 </div>
-<div class="marquee" aria-hidden="true"><div><span>✦ OmarDM v2.8</span><span>✦ OmarWeb</span><span>✦ Multi-thread</span><span>✦ Pause &amp; Resume</span><span>✦ Scheduler</span><span>✦ Checksum</span><span>✦ Video Toolbar</span><span>✦ Navy &amp; Gold</span><span>✦ OmarDM v2.8</span><span>✦ OmarWeb</span><span>✦ Multi-thread</span><span>✦ Pause &amp; Resume</span><span>✦ Scheduler</span><span>✦ Checksum</span><span>✦ Video Toolbar</span><span>✦ Navy &amp; Gold</span></div></div>
-<section id="new"><div class="wrap"><div class="new reveal">
-<p class="kicker">✨ What's new</p><h2>OmarWeb gets <span class="grad">fancy</span> in v2.8</h2>
-<p class="sub">Version 2.8 is the OmarWeb refresh: the official OmarDM home page, reimagined with a richer, more polished presentation.</p>
-<div class="grid">
-<div class="card"><div class="ico">🌌</div><h3>Aurora backdrop</h3><p>A slowly turning navy, gold, violet, and cyan glow behind the whole page.</p></div>
-<div class="card"><div class="ico">🪩</div><h3>Floating showcase</h3><p>The OmarDM emblem floats in a golden halo with glass feature chips.</p></div>
-<div class="card"><div class="ico">🎞️</div><h3>Golden marquee</h3><p>A scrolling ribbon celebrating every headline feature of OmarDM.</p></div>
-<div class="card"><div class="ico">💎</div><h3>Glass cards</h3><p>Frosted, lift-on-hover cards for features, steps, and release notes.</p></div>
-<div class="card"><div class="ico">🌈</div><h3>Shimmering type</h3><p>Animated gradient headlines in gold and cyan, with a shining download button.</p></div>
-<div class="card"><div class="ico">📱</div><h3>Responsive &amp; kind</h3><p>Beautiful on phones and desktops, and calm for reduced-motion visitors.</p></div>
-</div></div></div></section>
-<section id="features"><div class="wrap">
-<p class="kicker">Features</p><h2>Everything a download manager <span class="grad">should be</span></h2>
-<p class="sub">Serious downloading power, wrapped in a premium navy-and-gold interface.</p>
-<div class="grid">
-<div class="card reveal"><div class="ico">⚡</div><h3>Multi-thread segments</h3><p>Files are split into parallel segments so every byte arrives at full speed.</p></div>
-<div class="card reveal"><div class="ico">⏸️</div><h3>Pause &amp; resume</h3><p>Stop a download and pick it up later — no starting over, no lost progress.</p></div>
-<div class="card reveal"><div class="ico">🗓️</div><h3>Scheduler</h3><p>Queue downloads for the hours that suit you and let OmarDM do the waiting.</p></div>
-<div class="card reveal"><div class="ico">🛡️</div><h3>Checksum verification</h3><p>Verify completed files against their checksums for total peace of mind.</p></div>
-<div class="card reveal"><div class="ico">🎬</div><h3>Video toolbar</h3><p>An IDM-style toolbar appears on videos across the web for one-click saving.</p></div>
-<div class="card reveal"><div class="ico">🧩</div><h3>Browser capture</h3><p>Downloads started in your browser are handed straight to OmarDM.</p></div>
-<div class="card reveal"><div class="ico">📂</div><h3>Smart categories</h3><p>Music, video, documents, and archives land in their own tidy folders.</p></div>
-<div class="card reveal"><div class="ico">👑</div><h3>Premium design</h3><p>A refined navy-and-gold look, from the app icon to this OmarWeb page.</p></div>
-</div></div></section>
-<section id="how"><div class="wrap">
-<p class="kicker">How it works</p><h2>Three steps to <span class="grad">faster files</span></h2><p class="sub">From click to complete in moments.</p>
-<div class="steps">
-<div class="card step reveal"><b class="num">1</b><h3>Grab the link</h3><p>Click a download in your browser, or paste a URL into OmarDM.</p></div>
-<div class="card step reveal"><b class="num">2</b><h3>OmarDM accelerates</h3><p>The file is fetched in parallel segments, with pause, resume, and scheduling.</p></div>
-<div class="card step reveal"><b class="num">3</b><h3>Verified &amp; filed</h3><p>Checksums confirm integrity, and categories keep everything organized.</p></div>
-</div></div></section>
-<section><div class="wrap"><div class="download reveal">
-<p class="kicker">Get OmarDM</p><h2>Ready when <span class="grad">you are</span></h2>
-<p class="sub">Download the latest release from GitHub, or explore the open-source code.</p>
-<div class="cta" style="justify-content:center"><a class="btn btn-gold" href="https://github.com/OmarFn/omardm/releases/latest">⬇ Latest release</a><a class="btn btn-ghost" href="https://github.com/OmarFn/omardm/archive/refs/heads/main.zip">Source (.zip)</a><a class="btn btn-ghost" href="https://github.com/OmarFn/omardm/releases">All releases</a></div>
-</div></div></section>
-<section id="faq"><div class="wrap">
-<p class="kicker">FAQ</p><h2>Questions, <span class="grad">answered</span></h2><p class="sub"></p>
-<details><summary>What is OmarDM?</summary><p>A professional download manager for Windows by MD Omar Faruque, with multi-thread segmented downloading, pause/resume, a scheduler, checksum verification, and an IDM-style video toolbar.</p></details>
-<details><summary>What is OmarWeb v2.8?</summary><p>OmarWeb is the official web home of OmarDM. Version 2.8 refreshes this page with a fancier aurora backdrop, floating logo showcase, golden marquee, glass cards, and shimmering gradient type.</p></details>
-<details><summary>Where do I download it?</summary><p>From the <a href="https://github.com/OmarFn/omardm/releases/latest">latest GitHub release</a>. The source code is also available in the repository under the MIT license.</p></details>
-<details><summary>Who made OmarDM?</summary><p>MD Omar Faruque. Follow the project on <a href="https://github.com/OmarFn">GitHub</a>.</p></details>
-</div></section>
+
+<section id="browserPanel" class="hidden" aria-label="OmarWeb browser section">
+  <div class="ow-aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+  <div class="ow-hero">
+    <div class="ow-brand">
+      <div class="ow-orb"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"/></svg></div>
+      <div><h2>Omar<span>Web</span></h2><p>Browse fancy, download jhakanaka — every file lands straight in OmarDM.</p></div>
+    </div>
+    <div class="ow-quick" aria-label="Quick launch">
+      <button class="ow-chip" data-url="https://www.youtube.com">YouTube</button>
+      <button class="ow-chip" data-url="https://www.google.com">Google</button>
+      <button class="ow-chip" data-url="https://www.facebook.com">Facebook</button>
+      <button class="ow-chip" data-url="https://github.com">GitHub</button>
+      <button class="ow-chip" data-url="https://en.wikipedia.org">Wikipedia</button>
+    </div>
+    <div class="ow-pills"><span id="owTabCount">1 tab</span><span id="owBookmarkCount">0 bookmarks</span><span class="ow-live"><i></i>OmarDM engine linked</span></div>
+  </div>
+  <div class="ow-chrome">
+  <div id="browserTabs"></div>
+  <div class="browser-bar">
+    <button class="btn small ow-nav" id="bwBack" title="Back (Alt+Left)">←</button>
+    <button class="btn small ow-nav" id="bwForward" title="Forward (Alt+Right)">→</button>
+    <button class="btn small ow-nav" id="bwReload" title="Reload / Stop (Ctrl+R)">↻</button>
+    <button class="btn small ow-nav" id="bwHome" title="Home">⌂</button>
+    <div class="ow-address"><span id="bwSecure" title="Connection"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input id="bwAddress" placeholder="Search Google or type a web address" aria-label="Address and search"></div>
+    <button class="btn small ow-go" id="bwGo">Go</button>
+    <button class="btn small ow-nav" id="bwBookmark" title="Bookmark this page">☆</button>
+    <button class="btn small primary ow-download" id="bwDownload" title="Download media from this page with OmarDM">Download media</button>
+    <button class="btn small" id="bwLibrary">Bookmarks / History</button>
+  </div>
+  <div id="bwProgress" aria-hidden="true"><i></i></div>
+  <div class="browser-tools">
+    <input id="bwFind" placeholder="Find in page" aria-label="Find in page">
+    <button class="btn small" id="bwZoomOut">−</button><span id="bwZoom">100%</span><button class="btn small" id="bwZoomIn">+</button>
+    <button class="btn small" id="bwCopy">Copy URL</button>
+    <span class="hint">Ctrl+T new tab · Ctrl+W close · Ctrl+L address · Downloads go to OmarDM</span>
+  </div>
+  </div>
+  <div id="browserView"></div>
+</section>
+<div class="modal hidden" id="libraryModal"><div class="card wide">
+  <h2>OmarWeb Library</h2><h3>Bookmarks</h3><div id="bookmarkList" class="library"></div>
+  <h3>History</h3><div id="historyList" class="library"></div>
+  <div class="row"><button class="btn danger" id="clearHistory">Clear history</button><button class="btn" data-close>Close</button></div>
+</div></div>
+<main id="downloadsMain">
+  <aside id="cats" aria-label="Categories"></aside>
+  <section id="listWrap">
+    <div id="empty">
+      <div class="empty-mark"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m6.5 10.5 5.5 5.5 5.5-5.5"/><path d="M4 20h16"/></svg></div>
+      <h2>No downloads here</h2>
+      <p>Click <b>Add URL</b> and paste any link — YouTube links work too.
+      With the browser extension, pick a quality from the OmarDM pill on the video,
+      or right-click any link and choose “Download with OmarDM”.</p>
+    </div>
+    <div id="list"></div>
+  </section>
 </main>
-<footer><div class="wrap">
-<p><b>OmarDM</b> · OmarWeb v2.8 · by MD Omar Faruque</p>
-<p lang="bn">দ্রুত, নির্ভরযোগ্য ও সুন্দর ডাউনলোডের জন্য ওমরডিএম।</p>
-<p>© 2026 MD Omar Faruque · <a href="https://github.com/OmarFn/omardm">github.com/OmarFn/omardm</a> · MIT License</p>
-</div></footer>
-<script>
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
-document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
-</script>
-</body>
-</html>
+
+<!-- Add download -->
+<div class="modal hidden" id="addModal"><div class="card wide">
+  <h2>Add download</h2>
+  <label>URL — any file, video page, or streaming link<input id="addUrl" placeholder="https://any-website.com/video-or-file"></label>
+  <div class="grid2">
+    <label>File name (optional)<input id="addName" placeholder="auto"></label>
+    <label>Category
+      <select id="addCat"><option value="">Auto</option><option>Video</option><option>Audio</option><option>Documents</option><option>Compressed</option><option>Programs</option><option>Images</option><option>Other</option></select></label>
+    <label>Connections
+      <select id="addConn"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>24</option><option selected>32</option><option>48</option><option>64</option></select></label>
+    <label>Priority
+      <select id="addPriority" disabled title="Every download is high priority"><option value="high" selected>High (always)</option></select></label>
+    <label>Start at (optional schedule)<input id="addSchedule" type="datetime-local"></label>
+    <label>Referer (optional)<input id="addReferer" placeholder="https://…"></label>
+  </div>
+  <label>Expected checksum (optional)
+    <div class="row inline">
+      <select id="addChecksumAlgo" class="narrow"><option value="sha256">SHA-256</option><option value="sha1">SHA-1</option><option value="md5">MD5</option></select>
+      <input id="addChecksum" placeholder="paste hex digest to verify after download" style="flex:1">
+    </div></label>
+  <p class="hint">Every download runs at high priority with 64 connections and unlimited speed — no cap at any level, whatever your line can give. Small files use fewer connections automatically.
+  A YouTube link downloads at best quality here; use the on-video OmarDM pill to choose a resolution.</p>
+  <div class="row"><button class="btn" data-close>Cancel</button><button class="btn primary" id="addGo">Start download</button></div>
+</div></div>
+
+<!-- Batch add -->
+<div class="modal hidden" id="batchModal"><div class="card wide">
+  <h2>Batch add</h2>
+  <label>One URL per line<textarea id="batchUrls" rows="9" placeholder="https://example.com/a.zip&#10;https://example.com/b.mp4"></textarea></label>
+  <div class="grid2">
+    <label>Priority
+      <select id="batchPriority" disabled title="Every download is high priority"><option value="high" selected>High (always)</option></select></label>
+    <label>Start at (optional schedule)<input id="batchSchedule" type="datetime-local"></label>
+  </div>
+  <div class="row"><button class="btn" data-close>Cancel</button><button class="btn primary" id="batchGo">Add all</button></div>
+</div></div>
+
+<!-- Settings -->
+<div class="modal hidden" id="setModal"><div class="card wide">
+  <h2>Settings</h2>
+  <h3>General</h3>
+  <label>Download folder<div class="row inline"><input id="setDir" style="flex:1"><button class="btn" id="pickDir">Browse…</button></div></label>
+  <div class="grid2">
+    <label>Theme<select id="setTheme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    <label>Duplicate links<select id="setDup"><option value="ask">Add anyway (flag duplicate)</option><option value="skip">Skip duplicates</option><option value="allow">Always allow</option></select></label>
+  </div>
+  <label class="check"><input type="checkbox" id="setClip"> Watch clipboard for download links</label>
+  <label class="check"><input type="checkbox" id="setCatFolders"> Save into category folders (Video, Audio, …)</label>
+  <label class="check"><input type="checkbox" id="setTray"> Close button sends OmarDM to system tray</label>
+  <label class="check"><input type="checkbox" id="setNotify"> Desktop notifications</label>
+  <label class="check"><input type="checkbox" id="setStartWin"> Start OmarDM with Windows</label>
+  <label class="check"><input type="checkbox" id="setConfirmDelete"> Confirm before deleting a file</label>
+
+  <h3>Downloads</h3>
+  <div class="grid2">
+    <label>Default connections per download
+      <select id="setConn"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option><option>24</option><option>32</option><option>48</option><option>64</option></select></label>
+    <label>Max simultaneous downloads
+      <select id="setConc"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select></label>
+    <p class="hint">Speed: <b>unlimited</b> — no per-download or global cap. Display scales bps → Kbps → Mbps → Gbps → Tbps → Pbps and beyond.</p>
+    <label>Segment retries<input id="setRetries" type="number" min="0" max="20"></label>
+    <label>Checksum algorithm<select id="setChecksumAlgo"><option value="sha256">SHA-256</option><option value="sha1">SHA-1</option><option value="md5">MD5</option></select></label>
+  </div>
+  <label class="check"><input type="checkbox" id="setAutoChecksum"> Compute checksum after every download</label>
+  <label>Custom User-Agent (optional)<input id="setUA" placeholder="leave empty for default"></label>
+  <label>Browser cookies for login-required sites (video downloads)
+    <select id="setCookies"><option value="">None</option><option value="chrome">Chrome</option><option value="edge">Edge</option><option value="firefox">Firefox</option><option value="brave">Brave</option><option value="opera">Opera</option></select></label>
+  <p class="hint">Pick the browser where you are logged in; OmarDM passes its cookies to yt-dlp so members-only / age-gated videos can download. Close that browser if cookie reading fails.</p>
+  <label>Category rules — one per line, e.g. <code>mkv=Video</code>
+    <textarea id="setCatRules" rows="3" placeholder="srt=Documents&#10;torrent=Other"></textarea></label>
+
+  <h3>Scheduler</h3>
+  <label class="check"><input type="checkbox" id="setSchedEnabled"> Daily download window</label>
+  <div class="grid2">
+    <label>Window starts<input id="setSchedStart" type="time"></label>
+    <label>Window ends<input id="setSchedStop" type="time"></label>
+  </div>
+  <label class="check"><input type="checkbox" id="setSchedPause"> Pause downloads outside the window, resume inside it</label>
+  <label>When the queue finishes
+    <select id="setQueueFinish"><option value="nothing">Do nothing</option><option value="openFolder">Open download folder</option><option value="quit">Quit OmarDM</option></select></label>
+
+  <h3>About &amp; updates</h3>
+  <div id="aboutBox" class="about">Loading…</div>
+  <div class="row inline">
+    <button class="btn" id="btnCheckUpdates">Check for updates</button>
+    <button class="btn" id="btnUpdateYtdlp">Update yt-dlp</button>
+    <button class="btn primary hidden" id="btnUpdateApp">Update OmarDM</button>
+  </div>
+  <p class="hint" id="updateMsg"></p>
+
+  <div class="row"><button class="btn" data-close>Cancel</button><button class="btn primary" id="setSave">Save settings</button></div>
+</div></div>
+
+<!-- Extension -->
+<div class="modal hidden" id="extModal"><div class="card">
+  <h2>Browser extension</h2>
+  <p class="hint">For the IDM-style OmarDM mini toolbar on videos on any website, plus right-click downloads, load the extension once:</p>
+  <ol class="steps">
+    <li>Open <b>chrome://extensions</b> (Edge: <b>edge://extensions</b>)</li>
+    <li>Turn on <b>Developer mode</b> (top right)</li>
+    <li>Click <b>Load unpacked</b></li>
+    <li>Select the <b>extension</b> folder opened by the button below</li>
+    <li>Open a YouTube video — the OmarDM pill appears on the player (keep OmarDM running)</li>
+  </ol>
+  <label>Extension folder<input id="extDir" readonly></label>
+  <div class="row"><button class="btn" data-close>Close</button><button class="btn" id="extCopy">Copy path</button><button class="btn primary" id="extOpen">Open extension folder</button></div>
+</div></div>
+
+<!-- Logs -->
+<div class="modal hidden" id="logModal"><div class="card wide">
+  <h2>Logs</h2>
+  <pre id="logBox" class="logbox">Loading…</pre>
+  <div class="row"><button class="btn" data-close>Close</button><button class="btn" id="logOpenFolder">Open log folder</button><button class="btn primary" id="logRefresh">Refresh</button></div>
+</div></div>
+
+<div id="toast" role="status"></div>
+<script src="renderer.js"></script>
+</body></html>

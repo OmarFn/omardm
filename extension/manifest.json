@@ -1,0 +1,67 @@
+{
+ "manifest_version": 3,
+ "name": "OmarDM Connector",
+ "version": "2.8.0",
+ "description": "IDM-style OmarDM by MD Omar Faruque: \"Download this video\" bar on any website, format list, link/download interception",
+ "permissions": [
+  "contextMenus",
+  "downloads",
+  "storage"
+ ],
+ "host_permissions": [
+  "http://127.0.0.1:47821/*"
+ ],
+ "background": {
+  "service_worker": "background.js"
+ },
+ "content_scripts": [
+  {
+   "matches": [
+    "*://*.youtube.com/watch*",
+    "*://*.youtube.com/shorts/*",
+    "*://*.youtube.com/live/*"
+   ],
+   "js": [
+    "youtube.js"
+   ],
+   "run_at": "document_idle"
+  },
+  {
+   "matches": [
+    "<all_urls>"
+   ],
+   "js": [
+    "media.js"
+   ],
+   "run_at": "document_idle",
+   "all_frames": true
+  }
+ ],
+ "icons": {
+  "16": "icons/icon16.png",
+  "32": "icons/icon32.png",
+  "48": "icons/icon48.png",
+  "128": "icons/icon128.png"
+ },
+ "action": {
+  "default_title": "OmarDM Connector",
+  "default_popup": "popup.html",
+  "default_icon": {
+   "16": "icons/icon16.png",
+   "32": "icons/icon32.png",
+   "48": "icons/icon48.png",
+   "128": "icons/icon128.png"
+  }
+ },
+ "web_accessible_resources": [
+  {
+   "resources": [
+    "icons/icon48.png"
+   ],
+   "matches": [
+    "<all_urls>"
+   ]
+  }
+ ],
+ "author": "MD Omar Faruque"
+}

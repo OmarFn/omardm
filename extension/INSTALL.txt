@@ -1,0 +1,15 @@
+OmarDM Browser Extension - install (v2.2.0)
+==========================================
+1) OmarDM app chalu rakho.
+2) Chrome-e chrome://extensions  othoba Edge-e edge://extensions kholo.
+3) Developer mode ON koro.
+4) Load unpacked chapo, ei extension folder select koro
+   (ZIP pele age Extract kore bhetorer folder select koro).
+5) Jekono website-e video-r upore IDM-style grey bar asbe:
+   "Download this video"  [?] [x]
+   Bar-e click -> format list. Format-e click -> download shuru.
+   Baire kothao click -> format list lukiye jabe. x -> bar hide.
+6) Download link-e click korle OmarDM dhore nebe (IDM-er moto),
+   jodi app chalu thake. Popup theke "Intercept downloads" off kora jay.
+7) Right-click -> Download with OmarDM (jekono link/video).
+Ager extension thakle remove kore notunta load koro.

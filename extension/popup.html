@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>OmarDM Connector</title>
+<style>
+body{width:300px;margin:0;padding:16px;font-family:'Segoe UI',system-ui,sans-serif;background:#0d1220;color:#e6ebf5}
+.head{display:flex;align-items:center;gap:11px}
+.head img{width:42px;height:42px;border-radius:10px}
+h1{font-size:19px;margin:0}h1 span{color:#e3bc3a}
+p{font-size:13px;line-height:1.55;color:#93a1bb;margin:8px 0}
+#status{padding:10px 12px;border-radius:10px;background:#151d2e;border:1px solid #26314a;font-size:13px;margin:12px 0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#d64545;margin-right:7px}
+.ok .dot{background:#2f9e63}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:10px;background:#151d2e;border:1px solid #26314a;font-size:13px;margin:12px 0}
+.row small{display:block;color:#93a1bb;margin-top:2px;line-height:1.45}
+.switch{position:relative;width:44px;height:24px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;cursor:pointer;border-radius:24px;background:#2a3550;transition:.2s}
+.slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#e6ebf5;transition:.2s}
+.switch input:checked + .slider{background:#c9a227}
+.switch input:checked + .slider:before{transform:translateX(20px)}
+button{width:100%;padding:10px;border:0;border-radius:9px;background:linear-gradient(150deg,#e3bc3a,#c9a227);color:#141b2e;font-weight:700;cursor:pointer}
+small.foot{display:block;margin-top:10px;color:#93a1bb;line-height:1.55}
+</style></head><body>
+<div class="head"><img src="icons/icon128.png" alt="OmarDM logo"><h1>Omar<span>DM</span> Connector</h1></div>
+<p>IDM-style "Download this video" bar on any website. Click the bar for the format list, click anywhere else to hide it.</p>
+<div id="status"><span class="dot"></span><span id="statusText">Looking for OmarDM...</span></div>
+<div class="row"><div><b>Intercept downloads</b><small>Link click / browser download OmarDM-e dhorbe, IDM-er moto. App bondho thakle browser-i download korbe.</small></div>
+<label class="switch"><input type="checkbox" id="intercept"><span class="slider"></span></label></div>
+<button id="yt">Open YouTube</button>
+<small class="foot">OmarDM must be running. Bar na ele page refresh koro. Publisher: MD Omar Faruque. Every download: high priority, 64 connections.</small>
+<script src="popup.js"></script></body></html>
