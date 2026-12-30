@@ -756,7 +756,8 @@ class YoutubeManager extends EventEmitter {
   setPriority(id, priority) {
     const i = this.items.get(id);
     if (!i) return;
-    i.priority = 'high'; // locked: every download stays high priority this._emit(); this._pump();
+    i.priority = 'high'; // locked: every download stays high priority
+    this._emit(); this._pump();
   }
   schedule(id, ts) {
     const i = this.items.get(id); if (!i || i.status === 'completed') return;

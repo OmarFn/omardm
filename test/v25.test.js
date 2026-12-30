@@ -131,16 +131,16 @@ assert.strictEqual(isPcPlayable({ width: 3840, height: 2160, fps: 30, codecKey: 
 
 // Version + publisher carried into every surface
 const pkg = JSON.parse(read('package.json'));
-assert.strictEqual(pkg.version, '2.8.1');
+assert.strictEqual(pkg.version, '2.8.2');
 assert.strictEqual(pkg.author, 'MD Omar Faruque');
 assert.ok(pkg.scripts.test.includes('test/v25.test.js'));
-assert.ok(read('main.js').includes("const VERSION = '2.8.1'"));
+assert.ok(read('main.js').includes("const VERSION = '2.8.2'"));
 const manifest = JSON.parse(read('extension/manifest.json'));
-assert.strictEqual(manifest.version, '2.8.1');
+assert.strictEqual(manifest.version, '2.8.2');
 assert.strictEqual(manifest.author, 'MD Omar Faruque');
-const nsi = read('installer-2.8.1.nsi');
-assert.ok(nsi.includes('OmarDM-Setup-2.8.1.exe'));
-assert.ok(nsi.includes('OmarDM-Extension-2.8.1.zip'));
+const nsi = read('installer-2.8.2.nsi');
+assert.ok(nsi.includes('OmarDM-Setup-2.8.2.exe'));
+assert.ok(nsi.includes('OmarDM-Extension-2.8.2.zip'));
 assert.ok(nsi.includes('"Publisher" "MD Omar Faruque"'));
 assert.ok(read('extension/youtube.js').includes('q.note'));
 assert.ok(read('extension/media.js').includes('q.note'));

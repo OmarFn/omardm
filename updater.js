@@ -19,17 +19,24 @@ function githubHeaders(version){return {
   'Accept': 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28',
 };}
+function isValidTag(tag){return /^v?\d+\.\d+\.\d+$/.test(String(tag||'').trim());}
 function tagFromLocation(loc){
   const m=/\/releases\/tag\/([^/?#]+)/.exec(String(loc||''));
-  return m?decodeURIComponent(m[1]):'';
+  if(!m)return '';
+  let t; try{t=decodeURIComponent(m[1]);}catch{return '';}
+  return isValidTag(t)?t:'';
+}
+function safeSetupName(name){
+  const base=String(name||'').replace(/\\/g,'/').split('/').pop();
+  return /^OmarDM-Setup-\d+\.\d+\.\d+\.exe$/i.test(base)?base:'';
 }
 function assetUrl(tag,name){return `https://github.com/${REPO}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`;}
 /* Release assets follow a fixed naming scheme (see release.yml), so a
    tag alone is enough to build the download/checksum URLs without
    touching the rate-limited API. */
 function summarizeTag(tag,current){
-  const latest=String(tag||'').replace(/^v/i,'');
-  if(!latest) return {available:false,current,latest:'',error:'No release found'};
+  if(!isValidTag(tag)) return {available:false,current,latest:'',error:'Invalid release tag'};
+  const latest=String(tag).replace(/^v/i,'');
   const t='v'+latest;
   return {available:compareVersions(latest,current)>0,current,latest,
     name:'OmarDM '+t,notes:'',
@@ -48,13 +55,13 @@ function pickAssets(release){
   return {setup,sums,ext};
 }
 function summarize(release,current){
-  if(!release||!release.tag_name) return {available:false,current,latest:'',error:'No release found'};
+  if(!release||!isValidTag(release.tag_name)) return {available:false,current,latest:'',error:'No valid release found'};
   const latest=String(release.tag_name).replace(/^v/i,'');
   const {setup,sums,ext}=pickAssets(release);
   return {available:compareVersions(latest,current)>0,current,latest,
     name:release.name||release.tag_name,notes:release.body||'',
     page:release.html_url||RELEASES_PAGE,publishedAt:release.published_at||'',
-    setup:setup?{name:setup.name,url:setup.browser_download_url,size:setup.size}:null,
+    setup:(setup&&safeSetupName(setup.name))?{name:safeSetupName(setup.name),url:setup.browser_download_url,size:setup.size}:null,
     sums:sums?{name:sums.name,url:sums.browser_download_url}:null,
     extension:ext?{name:ext.name,url:ext.browser_download_url}:null};
 }
@@ -65,4 +72,4 @@ function parseSums(text,name){
     const base=m[2].trim().replace(/\\/g,'/').split('/').pop().toLowerCase(); if(base===String(name).toLowerCase())return m[1].toLowerCase();
   } return '';
 }
-module.exports={REPO,API_LATEST,RELEASES_PAGE,LATEST_PAGE,SITE,userAgent,githubHeaders,tagFromLocation,assetUrl,summarizeTag,compareVersions,pickAssets,summarize,parseSums};
+module.exports={isValidTag,safeSetupName,REPO,API_LATEST,RELEASES_PAGE,LATEST_PAGE,SITE,userAgent,githubHeaders,tagFromLocation,assetUrl,summarizeTag,compareVersions,pickAssets,summarize,parseSums};

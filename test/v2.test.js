@@ -55,8 +55,8 @@ async function waitFor(fn, what, timeout = 20000) {
   assert.strictEqual(core.DEFAULT_SETTINGS.connections, 64, 'default is 64 (v2.3.0 max-speed)');
 
   assert(core.isAllowedBridgeOrigin('chrome-extension://abc'));
-  assert(core.isAllowedBridgeOrigin('https://www.youtube.com'));
-  assert(core.isAllowedBridgeOrigin(''));
+  assert(!core.isAllowedBridgeOrigin('https://www.youtube.com'), 'websites relay via extension');
+  assert(!core.isAllowedBridgeOrigin(''), 'empty origin rejected');
   assert(!core.isAllowedBridgeOrigin('https://evil.example'), 'drive-by origin rejected');
   assert(!core.isAllowedBridgeOrigin('http://www.youtube.com.evil.example'));
 
@@ -130,7 +130,7 @@ async function waitFor(fn, what, timeout = 20000) {
 
   // checksum verified / mismatch / invalid expected rejected
   {
-    const dm = new DownloadManager({ defaultDir: dir, connections: 4 });
+    const dm = new DownloadManager({ defaultDir: dir, connections: 4 }); dm.setSettings({allowPrivateNetwork:true});
     await assert.rejects(() => dm.add(base + '/file.bin', { checksumExpected: 'zz' }), /valid sha256/);
     const ok = await dm.add(base + '/file.bin', { filename: 'ok.bin', checksumExpected: sha(DATA) });
     await waitFor(() => dm.list().find(i => i.id === ok.id).status === 'completed', 'checksum ok complete');
@@ -144,7 +144,7 @@ async function waitFor(fn, what, timeout = 20000) {
 
   // scheduled download does not start until due; schedule() can release it
   {
-    const dm = new DownloadManager({ defaultDir: dir, connections: 4 });
+    const dm = new DownloadManager({ defaultDir: dir, connections: 4 }); dm.setSettings({allowPrivateNetwork:true});
     const it = await dm.add(base + '/file.bin', { filename: 'sched.bin', scheduledAt: Date.now() + 60000 });
     await sleep(400);
     assert.strictEqual(dm.list()[0].status, 'scheduled');
@@ -157,7 +157,7 @@ async function waitFor(fn, what, timeout = 20000) {
 
   // v2.3.0: every download is high priority, queue drains in add order
   {
-    const dm = new DownloadManager({ defaultDir: dir, connections: 2, maxConcurrent: 1 });
+    const dm = new DownloadManager({ defaultDir: dir, connections: 2, maxConcurrent: 1 }); dm.setSettings({allowPrivateNetwork:true});
     const order = [];
     dm.on('completed', i => order.push(i.filename));
     const first = await dm.add(base + '/file.bin', { filename: 'first.bin' });
@@ -173,7 +173,7 @@ async function waitFor(fn, what, timeout = 20000) {
   // pause during probing must not start downloading afterwards
   {
     probeDelay = 600;
-    const dm = new DownloadManager({ defaultDir: dir, connections: 4 });
+    const dm = new DownloadManager({ defaultDir: dir, connections: 4 }); dm.setSettings({allowPrivateNetwork:true});
     const it = await dm.add(base + '/file.bin', { filename: 'probe.bin' });
     await sleep(120);
     dm.pause(it.id);
@@ -190,7 +190,7 @@ async function waitFor(fn, what, timeout = 20000) {
   // ETag change on resume restarts instead of stitching two files
   {
     etag = '"v1"'; payload = DATA;
-    const dm = new DownloadManager({ defaultDir: dir, connections: 4 });
+    const dm = new DownloadManager({ defaultDir: dir, connections: 4 }); dm.setSettings({allowPrivateNetwork:true});
     const it = await dm.add(base + '/file.bin', { filename: 'etag.bin' });
     await waitFor(() => dm.list()[0].downloaded > 200000, 'partial download');
     dm.pause(it.id);
@@ -206,7 +206,7 @@ async function waitFor(fn, what, timeout = 20000) {
 
   // remove while downloading + deleteFile: file must not reappear
   {
-    const dm = new DownloadManager({ defaultDir: dir, connections: 4 });
+    const dm = new DownloadManager({ defaultDir: dir, connections: 4 }); dm.setSettings({allowPrivateNetwork:true});
     const it = await dm.add(base + '/file.bin', { filename: 'gone.bin' });
     await waitFor(() => dm.list()[0].downloaded > 100000, 'partial for remove');
     const filepath = dm.list()[0].filepath;
@@ -220,7 +220,7 @@ async function waitFor(fn, what, timeout = 20000) {
 
   // gzip-encoded no-range body is decompressed
   {
-    const dm = new DownloadManager({ defaultDir: dir, connections: 4 });
+    const dm = new DownloadManager({ defaultDir: dir, connections: 4 }); dm.setSettings({allowPrivateNetwork:true});
     await dm.add(base + '/gzip.bin', { filename: 'gz.bin' });
     await waitFor(() => dm.list()[0].status === 'completed', 'gzip completes');
     assert.strictEqual(sha(fs.readFileSync(dm.list()[0].filepath)), sha(DATA));
@@ -229,7 +229,7 @@ async function waitFor(fn, what, timeout = 20000) {
 
   // restore: corrupt segments clamped, scheduled-in-past becomes paused
   {
-    const dm = new DownloadManager({ defaultDir: dir });
+    const dm = new DownloadManager({ defaultDir: dir }); dm.setSettings({allowPrivateNetwork:true});
     dm.restore([
       { id: 'a', url: base + '/file.bin', filename: 'x.bin', status: 'downloading',
         total: 100, downloaded: 999, segments: [{ start: 0, end: 99, downloaded: 999 }] },

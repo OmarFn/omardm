@@ -66,21 +66,22 @@
     while (v >= 1024 && i < 3) { v /= 1024; i++; }
     return ' · ' + v.toFixed(v >= 100 ? 0 : 1) + ' ' + u[i];
   }
-  async function bridge(path, body, timeoutMs) {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
-    try {
-      const r = await fetch(BRIDGE + path, {
-        method: body ? 'POST' : 'GET',
-        headers: { 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined,
-        signal: ctrl.signal,
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || ('OmarDM replied ' + r.status));
-      return data;
-    } finally { clearTimeout(t); }
+  function bridge(path, body, timeoutMs) {
+    // Relay through the background worker (extension origin) so
+    // youtube.com itself never calls the localhost bridge.
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('OmarDM timed out')), timeoutMs || 15000);
+      try {
+        chrome.runtime.sendMessage({ type: 'omardm-bridge', path, body }, res => {
+          clearTimeout(timer);
+          if (chrome.runtime.lastError) return reject(new Error('OmarDM extension error'));
+          if (!res || !res.ok) return reject(new Error((res && res.error) || 'OmarDM not running'));
+          resolve(res.data);
+        });
+      } catch (e) { clearTimeout(timer); reject(e); }
+    });
   }
+
 
   const CSS = `
     :host{all:initial}

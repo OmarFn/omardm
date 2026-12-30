@@ -116,13 +116,39 @@ function parseShaSums(text, filename) {
    the extension itself, YouTube pages (content script), and no-Origin
    local clients (curl / local apps — already trusted local processes). */
 function isAllowedBridgeOrigin(origin) {
-  if (!origin) return true;
-  if (/^(chrome-extension|moz-extension|safari-web-extension):\/\//.test(origin)) return true;
-  try {
-    const u = new URL(origin);
-    return u.protocol === 'https:' &&
-      ['www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube.com'].includes(u.hostname);
-  } catch { return false; }
+  // Only browser-extension origins may call the bridge. Websites
+  // (incl. youtube.com) must relay via the extension background
+  // worker; empty Origin is rejected (no anonymous local callers).
+  return /^(chrome-extension|moz-extension|safari-web-extension):\/\/[a-z0-9-]+$/i.test(String(origin||''));
+}
+function bridgeExtensionId(origin){
+  const m=/^(?:chrome-extension|moz-extension|safari-web-extension):\/\/([a-z0-9-]+)$/i.exec(String(origin||''));
+  return m?m[1]:'';
+}
+function isAllowedBridgeHost(host){
+  return /^(127\.0\.0\.1|localhost|\[::1\])(:47821)?$/i.test(String(host||''));
+}
+/* SSRF guard: block loopback/link-local/private/reserved targets
+   unless the user explicitly enables allowPrivateNetwork. */
+function isPrivateIp(ip){
+  const s=String(ip||'').toLowerCase().replace(/^\[|\]$/g,'');
+  if(s==='::1'||s==='::'||s.startsWith('fe80:')||s.startsWith('fc')||s.startsWith('fd'))return true;
+  const m=/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s); if(!m)return false;
+  const [a,b]=[+m[1],+m[2]];
+  return a===0||a===10||a===127||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||
+    (a===169&&b===254)||(a===100&&b>=64&&b<=127)||a>=224;
+}
+function isBlockedDownloadUrl(urlStr){
+  let u; try{u=new URL(urlStr);}catch{return true;}
+  if(!/^https?:$/.test(u.protocol))return true;
+  const h=u.hostname.toLowerCase();
+  if(h==='localhost'||h.endsWith('.localhost')||h.endsWith('.local')||h.endsWith('.internal'))return true;
+  return isPrivateIp(h);
+}
+function parseProtocolUrl(raw){
+  const s=String(raw||'').trim();
+  const inner=s.replace(/^omardm:\/\//i,'');
+  return /^https?:\/\/\S+$/i.test(inner)?inner:'';
 }
 
 /* ---------- settings validation (whitelist + clamp) ---------- */
@@ -136,6 +162,7 @@ const DEFAULT_SETTINGS = {
   schedulerPauseOutside: false, onQueueFinish: 'nothing', // nothing|openFolder|quit
   categoryRules: {}, userAgent: '', maxRetries: 5, confirmDeleteFile: true,
   cookiesBrowser: '', // ''|chrome|edge|firefox|brave|opera (logged-in sites)
+  allowPrivateNetwork: false, // explicit opt-in for LAN/localhost downloads
 };
 function validateSettings(input, base = DEFAULT_SETTINGS) {
   const s = { ...base };
@@ -148,7 +175,7 @@ function validateSettings(input, base = DEFAULT_SETTINGS) {
   num('maxRetries', 0, 20); num('settingsVersion', 0, 99);
   ['clipboardWatch', 'categoryFolders', 'closeToTray', 'notifications',
    'startWithWindows', 'autoChecksum', 'schedulerEnabled',
-   'schedulerPauseOutside', 'confirmDeleteFile'].forEach(bool);
+   'schedulerPauseOutside', 'confirmDeleteFile', 'allowPrivateNetwork'].forEach(bool);
   str('defaultDir', 1000); str('userAgent', 300);
   if (['dark', 'light'].includes(input.theme)) s.theme = input.theme;
   if (['sha256', 'sha1', 'md5'].includes(input.checksumAlgo)) s.checksumAlgo = input.checksumAlgo;
@@ -184,7 +211,8 @@ function parseBatchUrls(text) {
   return out.slice(0, 500);
 }
 function csvCell(v) {
-  const s = String(v == null ? '' : v);
+  let s = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // CSV formula injection guard
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function historyCsv(items) {
@@ -208,6 +236,7 @@ function isValidChecksum(v, algo) {
 module.exports = {
   CATEGORIES, CATEGORY_NAMES, categoryOf, sanitizeFilename, filenameFromHeaders,
   formatBytes, formatSpeed, parseHHMM, isWithinWindow, nextWindowStart, compareVersions,
-  parseShaSums, isAllowedBridgeOrigin, DEFAULT_SETTINGS, validateSettings,
+  parseShaSums, isAllowedBridgeOrigin, bridgeExtensionId, isAllowedBridgeHost,
+  isPrivateIp, isBlockedDownloadUrl, parseProtocolUrl, DEFAULT_SETTINGS, validateSettings,
   priorityRank, queueOrder, parseBatchUrls, historyCsv, csvCell, isValidChecksum,
 };

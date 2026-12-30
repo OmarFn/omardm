@@ -478,6 +478,7 @@ $('#btnSettings').onclick = () => {
   $('#setRetries').value = s.maxRetries == null ? 5 : s.maxRetries;
   $('#setChecksumAlgo').value = s.checksumAlgo || 'sha256';
   $('#setAutoChecksum').checked = s.autoChecksum !== false;
+  $('#setAllowPrivate').checked = !!s.allowPrivateNetwork;
   $('#setUA').value = s.userAgent || '';
   $('#setCookies').value = s.cookiesBrowser || '';
   $('#setCatRules').value = rulesToText(s.categoryRules);
@@ -508,6 +509,7 @@ $('#setSave').onclick = async () => {
     maxRetries: +$('#setRetries').value,
     checksumAlgo: $('#setChecksumAlgo').value,
     autoChecksum: $('#setAutoChecksum').checked,
+    allowPrivateNetwork: $('#setAllowPrivate').checked,
     userAgent: $('#setUA').value.trim(),
     cookiesBrowser: $('#setCookies').value,
     categoryRules: textToRules($('#setCatRules').value),

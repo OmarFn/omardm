@@ -16,7 +16,6 @@ files:
   - paths.js
   - updater.js
   - omarweb.js
-  - logger.js
   - index.html
   - styles.css
   - renderer.js

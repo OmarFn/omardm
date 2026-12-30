@@ -17,7 +17,8 @@ const { DownloadManager, categoryOf } = require('./download-engine');
 const { YoutubeManager, isYouTubeUrl, isMediaPageUrl } = require('./youtube');
 const { resolveItemFile, resolveItemDir } = require('./paths');
 const {
-  DEFAULT_SETTINGS, validateSettings, isAllowedBridgeOrigin, isWithinWindow,
+  DEFAULT_SETTINGS, validateSettings, isAllowedBridgeOrigin, bridgeExtensionId,
+  isAllowedBridgeHost, isBlockedDownloadUrl, parseProtocolUrl, isWithinWindow,
   nextWindowStart, compareVersions, parseShaSums, historyCsv, parseBatchUrls,
 } = require('./core');
 const { Logger } = require('./logger');
@@ -25,7 +26,7 @@ const updater = require('./updater');
 const omarweb = require('./omarweb');
 const { execFileSync, execFile } = require('child_process');
 
-const VERSION = '2.8.1';
+const VERSION = '2.8.2';
 const PUBLISHER = 'MD Omar Faruque';
 let win = null, tray = null, quitting = false;
 const userData = () => app.getPath('userData');
@@ -229,7 +230,7 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('close', e => { if (!quitting && settings.closeToTray) { e.preventDefault(); win.hide(); } });
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.on('resize', layoutBrowser);
   win.on('closed', () => { win=null; });
@@ -283,6 +284,8 @@ setInterval(() => {
 async function addDownload(url, opts = {}) {
   url = String(url || '').trim();
   if (!/^https?:\/\//i.test(url)) throw new Error('Only http/https links are supported');
+  if (!settings.allowPrivateNetwork && isBlockedDownloadUrl(url))
+    throw new Error('Blocked: private/local network address (enable "Allow private network downloads" in Settings to override)');
   const media = !opts.forceDirect && isMediaPageUrl(url);
   const dup = media ? yt.findDuplicate(url) : dm.findDuplicate(url);
   if (dup && settings.duplicatePolicy === 'skip' && !opts.force) {
@@ -303,29 +306,73 @@ async function addDownload(url, opts = {}) {
   return dup && !opts.force ? { ...item, duplicate: true } : item;
 }
 
-/* ---------- localhost bridge (origin-protected) ---------- */
+/* ---------- localhost bridge (paired-extension + token) ----------
+   Threat model: any website / other extension / DNS-rebinding page
+   must not drive downloads. Defences, all required for POSTs:
+   1. Host header must be 127.0.0.1/localhost (rebinding guard).
+   2. Origin must be a browser-extension origin (websites, incl.
+      youtube.com, relay through the extension background worker).
+   3. First use: extension POSTs /pair; Omar confirms in an app
+      dialog; app stores that extension ID + a random per-install
+      token. Later calls need the paired ID origin AND the token
+      header (extension keeps it in chrome.storage.local).
+   /ping stays unauthenticated (reveals only app name/version) so
+   the extension can tell whether OmarDM is running before pairing. */
+const bridgeFile = () => path.join(userData(), 'bridge.json');
+let bridgeAuth = { token: '', extensionId: '' };
+try { bridgeAuth = { ...bridgeAuth, ...JSON.parse(fs.readFileSync(bridgeFile(), 'utf8')) }; } catch {}
+if (!bridgeAuth.token) {
+  bridgeAuth.token = crypto.randomBytes(32).toString('hex');
+  try { atomicWriteJson(bridgeFile(), bridgeAuth); } catch {}
+}
+function tokenOk(given) {
+  const a = Buffer.from(String(given || '')), b = Buffer.from(bridgeAuth.token);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 function startBridge() {
-  const srv = http.createServer((req, res) => {
+  const srv = http.createServer(async (req, res) => {
     const origin = req.headers.origin || '';
-    const allowed = isAllowedBridgeOrigin(origin);
-    if (allowed && origin) {
+    const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (!isAllowedBridgeHost(req.headers.host)) return json(403, { ok: false, error: 'Host not allowed' });
+    if (isAllowedBridgeOrigin(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-OmarDM-Token');
       res.setHeader('Access-Control-Allow-Private-Network', 'true');
       res.setHeader('Vary', 'Origin');
     }
-    const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
-    if (!allowed) { log('WARN', `Bridge request rejected from origin ${origin}`); return json(403, { ok: false, error: 'Origin not allowed' }); }
-    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-    if (req.method === 'GET' && req.url === '/ping') {
-      return json(200, { ok: true, app: 'OmarDM', version: VERSION, ffmpeg: !!yt.ffmpegPath });
+    if (req.method === 'OPTIONS') {
+      if (!isAllowedBridgeOrigin(origin)) return json(403, { ok: false, error: 'Origin not allowed' });
+      res.writeHead(204); return res.end();
     }
+    if (req.method === 'GET' && req.url === '/ping') {
+      return json(200, { ok: true, app: 'OmarDM', version: VERSION, ffmpeg: !!yt.ffmpegPath, paired: !!bridgeAuth.extensionId });
+    }
+    if (!isAllowedBridgeOrigin(origin)) { log('WARN', `Bridge rejected origin ${origin}`); return json(403, { ok: false, error: 'Origin not allowed' }); }
+    const extId = bridgeExtensionId(origin);
+    if (req.method === 'POST' && req.url === '/pair') {
+      if (bridgeAuth.extensionId === extId) return json(200, { ok: true, token: bridgeAuth.token });
+      const r = await dialog.showMessageBox(win, {
+        type: 'question', buttons: ['Allow', 'Deny'], defaultId: 1, cancelId: 1,
+        title: 'OmarDM Connector pairing',
+        message: 'Allow this browser extension to send downloads to OmarDM?',
+        detail: 'Extension ID: ' + extId + '\nOnly allow if you just installed/reloaded the OmarDM Connector.',
+      }).catch(() => ({ response: 1 }));
+      if (r.response !== 0) return json(403, { ok: false, error: 'Pairing denied in OmarDM' });
+      bridgeAuth.extensionId = extId;
+      bridgeAuth.token = crypto.randomBytes(32).toString('hex');
+      try { atomicWriteJson(bridgeFile(), bridgeAuth); } catch {}
+      log('INFO', 'Bridge paired with extension ' + extId);
+      return json(200, { ok: true, token: bridgeAuth.token });
+    }
+    if (bridgeAuth.extensionId !== extId || !tokenOk(req.headers['x-omardm-token']))
+      return json(401, { ok: false, error: 'Pairing required', pair: true });
     if (req.method === 'POST' && ['/add', '/youtube/info', '/youtube/download', '/media/info', '/media/download'].includes(req.url)) {
       let body = '', size = 0;
       req.on('data', c => { size += c.length; if (size > 65536) req.destroy(); else body += c; });
       req.on('end', async () => {
         try {
           const data = JSON.parse(body || '{}');
+          if (!settings.allowPrivateNetwork && isBlockedDownloadUrl(data.url)) throw new Error('Blocked: private/local network address');
           if (req.url.endsWith('/info')) return json(200, await yt.info(data.url));
           if (req.url.endsWith('/download')) {
             const item = await addDownload(data.url, { quality: data.quality, label: data.label, title: data.title, size: data.size });
@@ -347,7 +394,7 @@ function httpsGet(url, redirects = 0, extraHeaders) {
     // Explicit User-Agent on every request: GitHub answers HTTP 403
     // to requests without one.
     const headers = { 'User-Agent': updater.userAgent(VERSION), ...(extraHeaders || {}) };
-    https.get(url, { headers }, res => {
+    const req = https.get(url, { headers }, res => {
       if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location && redirects < 8) {
         res.resume();
         return resolve(httpsGet(new URL(res.headers.location, url).toString(), redirects + 1, extraHeaders));
@@ -369,7 +416,9 @@ function httpsGet(url, redirects = 0, extraHeaders) {
         return;
       }
       resolve(res);
-    }).on('error', reject);
+    });
+    req.setTimeout(30000, () => req.destroy(new Error('Request timed out: ' + url)));
+    req.on('error', reject);
   });
 }
 async function httpsGetText(url, extraHeaders) {
@@ -388,10 +437,12 @@ async function latestReleaseInfo(force) {
   let info = null, firstError = null;
   try {
     const tag = await new Promise((resolve, reject) => {
-      https.get(updater.LATEST_PAGE, { headers: { 'User-Agent': updater.userAgent(VERSION) } }, res => {
+      const rq = https.get(updater.LATEST_PAGE, { headers: { 'User-Agent': updater.userAgent(VERSION) } }, res => {
         res.resume();
         resolve(updater.tagFromLocation(res.headers.location || ''));
-      }).on('error', reject);
+      });
+      rq.setTimeout(15000, () => rq.destroy(new Error('Update check timed out')));
+      rq.on('error', reject);
     });
     if (tag) info = updater.summarizeTag(tag, VERSION);
   } catch (e) { firstError = e; }
@@ -417,13 +468,15 @@ async function checkUpdates() {
   try {
     // The release tag is in the redirect target of /releases/latest.
     latest = await new Promise((resolve, reject) => {
-      https.get('https://github.com/yt-dlp/yt-dlp/releases/latest',
+      const rq = https.get('https://github.com/yt-dlp/yt-dlp/releases/latest',
         { headers: { 'User-Agent': updater.userAgent(VERSION) } }, res => {
           res.resume();
           const loc = res.headers.location || '';
           const m = /\/tag\/([\w.-]+)/.exec(loc);
           resolve(m ? m[1] : '');
-        }).on('error', reject);
+        });
+      rq.setTimeout(15000, () => rq.destroy(new Error('yt-dlp check timed out')));
+      rq.on('error', reject);
     });
   } catch (e) { error = e.message; }
   let appInfo;
@@ -473,17 +526,19 @@ async function installAppUpdate() {
   const info = await latestReleaseInfo(true);
   if (!info.available) return { ok:false, message:'Already up to date (v'+VERSION+')' };
   if (!info.setup) throw new Error('Release v'+info.latest+' has no OmarDM Setup .exe asset');
+  if (!info.sums) throw new Error('Release v'+info.latest+' has no SHA256SUMS.txt — refusing to install an unverified update');
+  const safeName = updater.safeSetupName(info.setup.name);
+  if (!safeName) throw new Error('Unsafe update filename: '+info.setup.name);
   const dir = path.join(userData(), 'updates'); fs.mkdirSync(dir,{recursive:true});
-  const dest = path.join(dir, info.setup.name);
+  const dest = path.join(dir, safeName);
+  if (!dest.startsWith(dir + path.sep)) throw new Error('Update path escapes updates folder');
   const res = await httpsGet(info.setup.url);
   const hash = crypto.createHash('sha256'); const ws = fs.createWriteStream(dest+'.part');
   for await (const c of res) { hash.update(c); ws.write(c); }
   await new Promise((res2,rej)=>ws.end(e=>e?rej(e):res2()));
-  if (info.sums) {
-    const expected = updater.parseSums(await httpsGetText(info.sums.url), info.setup.name);
-    if (!expected) { try{fs.unlinkSync(dest+'.part');}catch{} throw new Error('Update checksum not found in SHA256SUMS.txt — discarded'); }
-    if (hash.digest('hex') !== expected) { try{fs.unlinkSync(dest+'.part');}catch{} throw new Error('Update checksum mismatch — discarded'); }
-  }
+  const expected = updater.parseSums(await httpsGetText(info.sums.url), safeName);
+  if (!expected) { try{fs.unlinkSync(dest+'.part');}catch{} throw new Error('Update checksum not found in SHA256SUMS.txt — discarded'); }
+  if (hash.digest('hex') !== expected) { try{fs.unlinkSync(dest+'.part');}catch{} throw new Error('Update checksum mismatch — discarded'); }
   fs.renameSync(dest+'.part', dest);
   log('INFO','OmarDM update v'+info.latest+' downloaded, launching installer');
   const err = await shell.openPath(dest);
@@ -667,8 +722,9 @@ if (!gotLock) app.quit();
 else {
   app.on('second-instance', (_e, argv) => {
     showWindow();
-    const url = argv.find(a => /^https?:\/\//i.test(a) || a.startsWith('omardm://'));
-    if (url && win) win.webContents.send('ui:addUrl', url.replace(/^omardm:\/\//, ''));
+    const raw = argv.find(a => /^https?:\/\//i.test(a) || a.startsWith('omardm://'));
+    const url = raw ? parseProtocolUrl(raw) : '';
+    if (url && win) win.webContents.send('ui:addUrl', url);
   });
   app.whenReady().then(() => {
     try { app.setAsDefaultProtocolClient('omardm'); } catch {}

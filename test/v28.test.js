@@ -4,9 +4,9 @@ const html=read('index.html'),css=read('styles.css'),renderer=read('renderer.js'
 for(const x of ['section-switch','section-tab omarweb-tab','ow-hero','ow-chip','data-url="https://www.youtube.com"','owTabCount','owBookmarkCount','bwProgress','bwSecure','download-only','Browse fancy, download jhakanaka'])assert.ok(html.includes(x),x);
 for(const x of ['body.omarweb-mode .download-only','owAurora','owShine','owLoad','backdrop-filter:blur(16px)','.btab.active','.ow-address:focus-within'])assert.ok(css.includes(x),x);
 for(const x of ["classList.toggle('omarweb-mode'","ow-chip","bwProgress","owTabCount","aria-pressed"])assert.ok(renderer.includes(x),x);
-assert.strictEqual(JSON.parse(read('package.json')).version,'2.8.1');
-assert.ok(read('main.js').includes("const VERSION = '2.8.1'"));
-assert.strictEqual(JSON.parse(read('extension/manifest.json')).version,'2.8.1');
-const nsi=read('installer-2.8.1.nsi');
-assert.ok(nsi.includes('OmarDM-Setup-2.8.1.exe')&&nsi.includes('OmarDM-Extension-2.8.1.zip')&&nsi.includes('MD Omar Faruque'));
+assert.strictEqual(JSON.parse(read('package.json')).version,'2.8.2');
+assert.ok(read('main.js').includes("const VERSION = '2.8.2'"));
+assert.strictEqual(JSON.parse(read('extension/manifest.json')).version,'2.8.2');
+const nsi=read('installer-2.8.2.nsi');
+assert.ok(nsi.includes('OmarDM-Setup-2.8.2.exe')&&nsi.includes('OmarDM-Extension-2.8.2.zip')&&nsi.includes('MD Omar Faruque'));
 console.log('v28 OmarWeb fancy section tests passed');

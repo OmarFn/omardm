@@ -30,7 +30,7 @@ const server=http.createServer((req,res)=>{
   assert.strictEqual(categoryOf('a.MKV'),'Video');assert.strictEqual(categoryOf('a.zip'),'Compressed');
   assert.strictEqual(sanitizeFilename('a/b:c?.mp4'),'b_c_.mp4');
   // 1) segmented + pause + resume
-  const dm=new DownloadManager({defaultDir:dir,connections:8,maxConcurrent:2});
+  const dm=new DownloadManager({defaultDir:dir,connections:8,maxConcurrent:2});dm.setSettings({allowPrivateNetwork:true}); // local test server
   const item=await dm.add(`http://127.0.0.1:${port}/file`);
   await new Promise(r=>setTimeout(r,350));
   dm.pause(item.id);
@@ -47,7 +47,7 @@ const server=http.createServer((req,res)=>{
   assert.strictEqual(sha(fs.readFileSync(cur.filepath)),sha(DATA),'sha match after pause/resume');
   console.log(`PASS segmented pause/resume: ${cur.segments.length} segments, paused at ${partial}/${cur.total}, rangeReqs=${rangeReqs}, sha OK`);
   // 2) no-range fallback + queue
-  const dm2=new DownloadManager({defaultDir:dir,connections:8,maxConcurrent:1});
+  const dm2=new DownloadManager({defaultDir:dir,connections:8,maxConcurrent:1});dm2.setSettings({allowPrivateNetwork:true});
   const a=await dm2.add(`http://127.0.0.1:${port}/norange.bin`);
   const b=await dm2.add(`http://127.0.0.1:${port}/norange.bin`,{filename:'second.bin'});
   let done=0;await new Promise((res,rej)=>{dm2.on('completed',()=>{if(++done===2)res();});dm2.on('failed',i=>rej(new Error(i.error)));setTimeout(()=>rej(new Error('timeout2')),20000);});

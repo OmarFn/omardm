@@ -210,9 +210,11 @@
       slot().innerHTML = ''; slot().appendChild(menu);
     } catch (e) {
       if (!menuOpen) return;
-      slot().innerHTML = '<div class="menu"><div class="msg">⚠ ' + e.message +
-        '<br>OmarDM app চালু করে আবার চেষ্টা করো। Login লাগলে OmarDM Settings-এ ' +
-        '“Browser cookies” বেছে দাও।</div></div>';
+      const menu = document.createElement('div'); menu.className = 'menu';
+      const msg = document.createElement('div'); msg.className = 'msg';
+      msg.textContent = '⚠ ' + e.message +
+        ' OmarDM app চালু করে আবার চেষ্টা করো। Login লাগলে OmarDM Settings-এ “Browser cookies” বেছে দাও।';
+      menu.appendChild(msg); slot().innerHTML = ''; slot().appendChild(menu);
     }
   }
   function place() {

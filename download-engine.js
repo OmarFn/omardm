@@ -14,7 +14,7 @@ const { EventEmitter } = require('events');
 const { URL } = require('url');
 const {
   CATEGORIES, categoryOf, sanitizeFilename, filenameFromHeaders,
-  formatBytes, queueOrder, isValidChecksum,
+  formatBytes, queueOrder, isValidChecksum, isBlockedDownloadUrl,
 } = require('./core');
 const { verifyFile } = require('./checksum');
 
@@ -25,7 +25,10 @@ function uniquePath(dir, filename) {
 }
 
 // One HTTP(S) GET following redirects, preserving Range + custom headers.
+let allowPrivateNetwork = false;
 function requestFollow(urlStr, headers, redirects = 0) {
+  if (!allowPrivateNetwork && isBlockedDownloadUrl(urlStr))
+    return Promise.reject(new Error('Blocked: private/local network address'));
   return new Promise((resolve, reject) => {
     let u; try { u = new URL(urlStr); } catch (e) { return reject(e); }
     if (!/^https?:$/.test(u.protocol)) return reject(new Error('Only http/https links are supported'));
@@ -92,6 +95,7 @@ class DownloadManager extends EventEmitter {
     if (s.checksumAlgo) this.checksumAlgo = s.checksumAlgo;
     if (s.maxRetries !== undefined) this.maxRetries = Math.max(0, Math.min(20, s.maxRetries));
     if (s.userAgent !== undefined) this.userAgent = s.userAgent || '';
+    allowPrivateNetwork = !!s.allowPrivateNetwork;
     this._pump();
   }
   list() { return [...this.items.values()].map(i => this._public(i)); }
@@ -461,7 +465,8 @@ class DownloadManager extends EventEmitter {
   setPriority(id, priority) {
     const i = this.items.get(id);
     if (!i) return;
-    i.priority = 'high'; // locked: every download stays high priority this._emit(); this._pump();
+    i.priority = 'high'; // locked: every download stays high priority
+    this._emit(); this._pump();
   }
   schedule(id, ts) {
     const i = this.items.get(id); if (!i || i.status === 'completed') return;
