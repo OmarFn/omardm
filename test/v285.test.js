@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert'); const fs = require('fs'); const os = require('os');
-const path = require('path'); const { execFileSync } = require('child_process');
+const path = require('path'); const { execFileSync, spawnSync } = require('child_process');
 const core = require('../core'); const { YoutubeManager } = require('../youtube');
 
 // 1) default ON + migration turns it on once for pre-v5 settings,
@@ -34,18 +34,38 @@ assert.ok(nsi.includes('OmarDM-Setup-2.8.5.exe') && nsi.includes('MD Omar Faruqu
 
 // 3) real ffmpeg: crop a completed letterboxed VP9-in-mp4-style file
 //    in place via the button path; no-bar file stays untouched.
-(async () => {
+//    Skips gracefully when no usable ffmpeg is present (e.g. a CI
+//    runner before bin/ffmpeg.exe is fetched): sections 1-2 above
+//    have already run, so only this e2e part is skipped.
+function findFfmpeg() {
+  const bundled = path.join(__dirname, '..', 'bin', 'ffmpeg.exe');
+  const candidates = process.env.OMARDM_FFMPEG
+    ? [process.env.OMARDM_FFMPEG]
+    : [...(fs.existsSync(bundled) ? [bundled] : []), 'ffmpeg'];
+  for (const c of candidates) {
+    const v = spawnSync(c, ['-hide_banner', '-version'], { encoding: 'utf8' });
+    if (v.error || v.status !== 0) continue;
+    const enc = spawnSync(c, ['-hide_banner', '-encoders'], { encoding: 'utf8' });
+    const list = (enc.stdout || '') + (enc.stderr || '');
+    if (['libvpx-vp9', 'libx264', 'libx265', 'aac'].every(e => list.includes(e))) return c;
+  }
+  return null;
+}
+const FFMPEG = findFfmpeg();
+if (!FFMPEG) {
+  console.log('SKIP v285 ffmpeg e2e (no usable ffmpeg found); PASS v285 crop default-on + wiring');
+} else (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'omardm285-'));
   const mk = (name, vf, codec) => {
     const f = path.join(dir, name);
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi',
+    execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi',
       '-i', 'testsrc2=size=640x360:rate=24:duration=3', '-f', 'lavfi',
       '-i', 'sine=frequency=440:duration=3', '-vf', vf, '-c:v', codec,
       ...(codec === 'libvpx-vp9' ? ['-b:v', '800k', '-deadline', 'realtime'] : []),
       '-c:a', 'aac', '-shortest', '-y', f]);
     return f;
   };
-  const mgr = new YoutubeManager({ ffmpegPath: 'ffmpeg', defaultDir: dir, autoChecksum: false });
+  const mgr = new YoutubeManager({ ffmpegPath: FFMPEG, defaultDir: dir, autoChecksum: false });
   const addDone = file => {
     const it = mgr.add('https://www.youtube.com/watch?v=pAlApw8X9Vw', { quality: 'h2160' });
     const item = mgr.items.get(it.id);
