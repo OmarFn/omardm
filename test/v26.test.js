@@ -143,14 +143,14 @@ console.log('frame=1800\\nout_time_us=60000000\\nspeed=0.5x\\nprogress=end');
 
   // Version + publisher on every surface
   const pkg = JSON.parse(read('package.json'));
-  assert.strictEqual(pkg.version, '2.8.4');
+  assert.strictEqual(pkg.version, '2.8.5');
   assert.strictEqual(pkg.author, 'MD Omar Faruque');
   assert.ok(pkg.scripts.test.includes('test/v26.test.js'));
-  assert.ok(read('main.js').includes("const VERSION = '2.8.4'"));
-  assert.strictEqual(JSON.parse(read('extension/manifest.json')).version, '2.8.4');
-  const nsi = read('installer-2.8.4.nsi');
-  assert.ok(nsi.includes('OmarDM-Setup-2.8.4.exe'));
-  assert.ok(nsi.includes('OmarDM-Extension-2.8.4.zip'));
+  assert.ok(read('main.js').includes("const VERSION = '2.8.5'"));
+  assert.strictEqual(JSON.parse(read('extension/manifest.json')).version, '2.8.5');
+  const nsi = read('installer-2.8.5.nsi');
+  assert.ok(nsi.includes('OmarDM-Setup-2.8.5.exe'));
+  assert.ok(nsi.includes('OmarDM-Extension-2.8.5.zip'));
   assert.ok(nsi.includes('"Publisher" "MD Omar Faruque"'));
   assert.ok(read('electron-builder.yml').includes('- reencode.js'));
   assert.ok(read('renderer.js').includes("'reencoding'"));

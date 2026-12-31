@@ -125,6 +125,7 @@ function buildButtons(row, i) {
   if (['downloading', 'queued', 'probing', 'scheduled', 'reencoding'].includes(i.status)) mk('pause', 'Pause');
   if (['paused', 'error'].includes(i.status)) mk('resume', 'Resume', true);
   if (i.status === 'completed') { mk('open', 'Open', true); mk('folder', 'Folder'); }
+  if (i.status === 'completed' && i.category === 'Video' && (i.source === 'youtube' || i.source === 'media')) mk('crop', 'Crop black bars');
   if (i.status === 'completed' || i.status === 'error') mk('verify', 'Verify checksum');
   mk('copy', 'Copy link');
   mk('details', expanded.has(i.id) ? 'Hide details' : 'Details');
@@ -235,7 +236,9 @@ function updateRow(row, i) {
   setText(row.cksum, ck);
   row.cksum.className = 'cksum ' + (i.checksum && i.checksum.status === 'mismatch' ? 'bad'
     : i.checksum && ['verified', 'computed'].includes(i.checksum.status) ? 'ok' : '');
-  setText(row.err, i.error ? i.error : (i.cropNote || ''));
+  setText(row.err, i.error ? i.error : (i.cropNote ||
+    (i.status === 'completed' && i.category === 'Video' && (i.source === 'youtube' || i.source === 'media')
+      ? 'Black bar crop: not run yet — press “Crop black bars”.' : '')));
   renderDetails(row, i);
 }
 let lastOrder = '';
@@ -320,6 +323,11 @@ $('#list').addEventListener('click', async e => {
       const item = await omardm.verifyChecksum(id);
       toast(item.checksum && item.checksum.status === 'mismatch'
         ? 'Checksum MISMATCH' : 'Checksum ' + ((item.checksum || {}).status || 'done'));
+    }
+    if (act === 'crop') {
+      toast('Detecting black bars…');
+      const item = await omardm.cropBlackBars(id);
+      toast(item.cropNote || 'Black bar crop done');
     }
     if (act === 'remove') { await omardm.remove(id, false); toast('Removed from list'); }
     if (act === 'delete') {

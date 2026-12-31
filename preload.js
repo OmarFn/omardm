@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('omardm', {
   setPriority: (id, p) => ipcRenderer.invoke('dl:setPriority', id, p),
   schedule: (id, ts) => ipcRenderer.invoke('dl:schedule', id, ts),
   verifyChecksum: (id, algo, expected) => ipcRenderer.invoke('dl:verifyChecksum', id, algo, expected),
+  cropBlackBars: id => ipcRenderer.invoke('dl:cropBlackBars', id),
   bulk: (ids, action) => ipcRenderer.invoke('dl:bulk', ids, action),
   openFile: id => ipcRenderer.invoke('dl:openFile', id),
   openFolder: id => ipcRenderer.invoke('dl:openFolder', id),

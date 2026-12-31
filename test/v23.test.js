@@ -9,17 +9,17 @@ const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 const pkg = JSON.parse(read('package.json'));
-assert.strictEqual(pkg.version, '2.8.4');
+assert.strictEqual(pkg.version, '2.8.5');
 assert.strictEqual(pkg.author, 'MD Omar Faruque');
 assert.ok(read('electron-builder.yml').includes('Copyright (c) MD Omar Faruque'));
-const nsi = read('installer-2.8.4.nsi');
+const nsi = read('installer-2.8.5.nsi');
 assert.ok(nsi.includes('VIAddVersionKey "CompanyName" "MD Omar Faruque"'));
 assert.ok(nsi.includes('"Publisher" "MD Omar Faruque"'));
 assert.ok(!nsi.includes('"Omar Faruque"') || nsi.includes('"MD Omar Faruque"'));
 assert.ok(read('index.html').includes('Publisher: MD Omar Faruque'));
 const manifest = JSON.parse(read('extension/manifest.json'));
 assert.strictEqual(manifest.author, 'MD Omar Faruque');
-assert.strictEqual(manifest.version, '2.8.4');
+assert.strictEqual(manifest.version, '2.8.5');
 
 const { DEFAULT_SETTINGS, formatSpeed, formatBytes, validateSettings } = require('../core');
 assert.strictEqual(formatSpeed(0), '0 bps');
@@ -35,7 +35,7 @@ assert.strictEqual(forced.globalSpeedLimitKBs, 0, 'global limit forced unlimited
 assert.strictEqual(DEFAULT_SETTINGS.connections, 64);
 assert.strictEqual(DEFAULT_SETTINGS.speedLimitKBs, 0);
 assert.strictEqual(DEFAULT_SETTINGS.globalSpeedLimitKBs, 0);
-assert.strictEqual(DEFAULT_SETTINGS.settingsVersion, 4);
+assert.strictEqual(DEFAULT_SETTINGS.settingsVersion, 5);
 
 const { DownloadManager } = require('../download-engine');
 const { YoutubeManager } = require('../youtube');

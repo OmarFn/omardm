@@ -153,7 +153,7 @@ function parseProtocolUrl(raw){
 
 /* ---------- settings validation (whitelist + clamp) ---------- */
 const DEFAULT_SETTINGS = {
-  connections: 64, settingsVersion: 4, maxConcurrent: 3, speedLimitKBs: 0,
+  connections: 64, settingsVersion: 5, maxConcurrent: 3, speedLimitKBs: 0,
   globalSpeedLimitKBs: 0, defaultDir: '', clipboardWatch: true,
   categoryFolders: true, closeToTray: true, notifications: true,
   startWithWindows: false, theme: 'dark', autoChecksum: true,
@@ -163,7 +163,7 @@ const DEFAULT_SETTINGS = {
   categoryRules: {}, userAgent: '', maxRetries: 5, confirmDeleteFile: true,
   cookiesBrowser: '', // ''|chrome|edge|firefox|brave|opera (logged-in sites)
   allowPrivateNetwork: false, // explicit opt-in for LAN/localhost downloads
-  blackBarCrop: false, // v2.8.4 opt-in: auto-crop letterbox/pillarbox (implies re-encode)
+  blackBarCrop: true, // v2.8.5 default ON: auto-crop letterbox/pillarbox (implies re-encode; no bars = untouched)
 };
 function validateSettings(input, base = DEFAULT_SETTINGS) {
   const s = { ...base };
@@ -193,6 +193,19 @@ function validateSettings(input, base = DEFAULT_SETTINGS) {
     }
     s.categoryRules = rules;
   }
+  return s;
+}
+
+function migrateSettings(input) {
+  const s = { ...input };
+  const v = +s.settingsVersion || 0;
+  if (v < 4) { s.connections = 64; s.speedLimitKBs = 0; s.globalSpeedLimitKBs = 0; }
+  // v2.8.5: black-bar crop shipped default-off in 2.8.4 and users
+  // never saw it run. Turn it on once for pre-v5 settings (the
+  // toggle was never meaningfully chosen); turning it off after
+  // this migration sticks because settingsVersion is then 5.
+  if (v < 5) s.blackBarCrop = true;
+  s.settingsVersion = 5;
   return s;
 }
 
@@ -238,6 +251,6 @@ module.exports = {
   CATEGORIES, CATEGORY_NAMES, categoryOf, sanitizeFilename, filenameFromHeaders,
   formatBytes, formatSpeed, parseHHMM, isWithinWindow, nextWindowStart, compareVersions,
   parseShaSums, isAllowedBridgeOrigin, bridgeExtensionId, isAllowedBridgeHost,
-  isPrivateIp, isBlockedDownloadUrl, parseProtocolUrl, DEFAULT_SETTINGS, validateSettings,
+  isPrivateIp, isBlockedDownloadUrl, parseProtocolUrl, DEFAULT_SETTINGS, validateSettings, migrateSettings,
   priorityRank, queueOrder, parseBatchUrls, historyCsv, csvCell, isValidChecksum,
 };

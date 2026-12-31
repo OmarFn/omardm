@@ -17,7 +17,7 @@ const { DownloadManager, categoryOf } = require('./download-engine');
 const { YoutubeManager, isYouTubeUrl, isMediaPageUrl } = require('./youtube');
 const { resolveItemFile, resolveItemDir } = require('./paths');
 const {
-  DEFAULT_SETTINGS, validateSettings, isAllowedBridgeOrigin, bridgeExtensionId,
+  DEFAULT_SETTINGS, validateSettings, migrateSettings, isAllowedBridgeOrigin, bridgeExtensionId,
   isAllowedBridgeHost, isBlockedDownloadUrl, parseProtocolUrl, isWithinWindow,
   nextWindowStart, compareVersions, parseShaSums, historyCsv, parseBatchUrls,
 } = require('./core');
@@ -26,7 +26,7 @@ const updater = require('./updater');
 const omarweb = require('./omarweb');
 const { execFileSync, execFile } = require('child_process');
 
-const VERSION = '2.8.4';
+const VERSION = '2.8.5';
 const PUBLISHER = 'MD Omar Faruque';
 let win = null, tray = null, quitting = false;
 const userData = () => app.getPath('userData');
@@ -38,14 +38,9 @@ const log = (level, msg) => logger.log(level, msg);
 /* ---------- settings (validated, migrated) ---------- */
 let settings = { ...DEFAULT_SETTINGS };
 try { settings = validateSettings(JSON.parse(fs.readFileSync(settingsPath(), 'utf8')), settings); } catch {}
-// v2.3.0 migration (once): maximum-speed profile, unlimited, no cap —
-// 64 connections per download and no speed limit of any kind.
-if (!settings.settingsVersion || settings.settingsVersion < 4) {
-  settings.connections = 64;
-  settings.speedLimitKBs = 0;
-  settings.globalSpeedLimitKBs = 0;
-}
-settings.settingsVersion = 4;
+// Migrations (once each): v4 maximum-speed profile; v5 black-bar
+// crop default ON (2.8.4 shipped it off and it never ran).
+settings = migrateSettings(settings);
 settings.connections = Math.max(1, Math.min(64, +settings.connections || 64));
 if (!settings.defaultDir) settings.defaultDir = path.join(app.getPath('downloads'), 'OmarDM');
 
@@ -641,6 +636,7 @@ ipcMain.handle('dl:clearFailed', () => { dm.clearByStatus('error'); yt.clearBySt
 ipcMain.handle('dl:setPriority', (_e, id, p) => mgrFor(id).setPriority(id, p));
 ipcMain.handle('dl:schedule', (_e, id, ts) => mgrFor(id).schedule(id, ts));
 ipcMain.handle('dl:verifyChecksum', (_e, id, algo, expected) => mgrFor(id).verifyChecksum(id, algo, expected));
+ipcMain.handle('dl:cropBlackBars', (_e, id) => yt.cropBlackBars(id));
 ipcMain.handle('dl:bulk', (_e, ids, action) => {
   for (const id of Array.isArray(ids) ? ids.slice(0, 1000) : []) {
     const m = mgrFor(id);

@@ -134,8 +134,11 @@ OmarWeb owns the stage. Publisher: MD Omar Faruque.
 - A 403 now shows GitHub's own message / rate-limit reset time instead of a bare status code.
 
 
+## v2.8.5
+- **Black bar crop is ON by default** (existing installs are migrated on once; turning it off in Settings sticks). Completed video rows also get a **Crop black bars** button to crop an already-downloaded file in place. Every video row always shows the crop outcome — cropped, no black bars, or skipped with the reason — never silent.
+
 ## v2.8.4
-- **Black bar crop (auto)** in Settings (default off): after download, OmarDM samples frames with ffmpeg `cropdetect`; if letterbox/pillarbox bars are consistently present it crops them and re-encodes **H.265 CRF 22** (resolution minus bars, audio copy/AAC, estimated size, progress + pause/cancel). Works for 8K Original downloads too — cropping implies re-encode and is labelled as such. If no bars are detected the original file is kept untouched and the row says so.
+- **Black bar crop (auto)** in Settings: after download, OmarDM samples frames with ffmpeg `cropdetect`; if letterbox/pillarbox bars are consistently present it crops them and re-encodes **H.265 CRF 22** (resolution minus bars, audio copy/AAC, estimated size, progress + pause/cancel). Works for 8K Original downloads too — cropping implies re-encode and is labelled as such. If no bars are detected the original file is kept untouched and the row says so.
 
 ## v2.8.3
 - 8K downloads offer both **8K Original** (source as-is, no re-encode) and **8K Re-encode (PC playable)** in the format/toolbar menu.

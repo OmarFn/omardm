@@ -405,7 +405,7 @@ class YoutubeManager extends EventEmitter {
     this.checksumAlgo = opts.checksumAlgo || 'sha256';
     this.onLog = typeof opts.onLog === 'function' ? opts.onLog : () => {};
     this.cookiesBrowser = opts.cookiesBrowser || '';
-    this.blackBarCrop = !!opts.blackBarCrop; // v2.8.4 Settings toggle, default off
+    this.blackBarCrop = opts.blackBarCrop !== false; // v2.8.5 Settings toggle, default ON
     this._schedTick = setInterval(() => this._promoteScheduled(), 10000);
     if (this._schedTick.unref) this._schedTick.unref();
   }
@@ -440,7 +440,7 @@ class YoutubeManager extends EventEmitter {
     }
   }
   list() { return [...this.items.values()].map(i => this._public(i)); }
-  _public(i) { const { child, stderrTail, _removed, _deleteFileOnRemove, _crop, _needs8k, ...rest } = i; return { ...rest, segments: [], checksum: i.checksum ? { ...i.checksum } : null }; }
+  _public(i) { const { child, stderrTail, _removed, _deleteFileOnRemove, _crop, _needs8k, _cropOnly, ...rest } = i; return { ...rest, segments: [], checksum: i.checksum ? { ...i.checksum } : null }; }
   serialize() { return this.list().map(i => ({ ...i, speed: 0, eta: null })); }
   restore(arr = []) {
     for (const raw of arr) {
@@ -642,6 +642,13 @@ class YoutubeManager extends EventEmitter {
         // counts as completed. Explicit plain format picks, files
         // below 8K, playlists, and expected-checksum downloads
         // stay untouched.
+        // v2.8.5: crop outcome is NEVER silent on a video row.
+        if (item.quality === 'audio') item.cropNote = 'Black bar crop: skipped (audio only).';
+        else if (item.playlist) item.cropNote = 'Black bar crop: skipped (playlist).';
+        else if (item.checksum && item.checksum.expected) item.cropNote = 'Black bar crop: skipped (expected-checksum download must stay byte-identical).';
+        else if (!this.ffmpegPath) item.cropNote = 'Black bar crop: skipped (ffmpeg not found on this PC).';
+        else if (!item.filepath || !fs.existsSync(item.filepath)) item.cropNote = 'Black bar crop: skipped (downloaded file not found).';
+        else if (!item.cropWanted) item.cropNote = 'Black bar crop: skipped (turned off in Settings).';
         if ((item.reencodeWanted || item.cropWanted) && !item.playlist && this.ffmpegPath &&
             !(item.checksum && item.checksum.expected) &&
             item.filepath && fs.existsSync(item.filepath)) {
@@ -649,6 +656,8 @@ class YoutubeManager extends EventEmitter {
           if (item._removed) { this._pump(); return; }
           const needs8k = item.reencodeWanted && reencode.needsReencode(probe.video);
           let crop = null;
+          if (item.cropWanted && !probe.video)
+            item.cropNote = 'Black bar crop: skipped (no video stream found).';
           if (item.cropWanted && probe.video) {
             item.status = 'reencoding'; item.cropInfo = 'detecting black bars…'; this._emit();
             crop = await reencode.detectBlackBars(this.ffmpegPath, item.filepath, probe, {
@@ -662,7 +671,7 @@ class YoutubeManager extends EventEmitter {
               item.reencodePending = true; item.status = 'paused';
               this._emit(); this._pump(); return;
             }
-            if (!crop && !needs8k)
+            if (!crop)
               item.cropNote = 'Black bar crop: no black bars detected — original kept untouched.';
           }
           if (needs8k || crop) {
@@ -704,6 +713,8 @@ class YoutubeManager extends EventEmitter {
   }
 
   async _finish(item) {
+    if (item.category === 'Video' && !item.cropNote)
+      item.cropNote = 'Black bar crop: skipped (not run).';
     item.completedAt = Date.now();
     const wantChecksum = ((item.checksum && item.checksum.expected) || this.autoChecksum) &&
       item.filepath && fs.existsSync(item.filepath);
@@ -735,20 +746,32 @@ class YoutubeManager extends EventEmitter {
     if (item.cropWanted && item._crop === undefined) {
       try {
         const pr0 = await reencode.probeFile(this.ffmpegPath, item.sourcePath);
-        item._needs8k = item.reencodeWanted && reencode.needsReencode(pr0.video);
+        item._needs8k = !item._cropOnly && item.reencodeWanted && reencode.needsReencode(pr0.video);
         item.cropInfo = 'detecting black bars…'; this._emit();
         item._crop = pr0.video ? await reencode.detectBlackBars(this.ffmpegPath, item.sourcePath, pr0, {
           registerChild: c => { item.child = c; },
           isCancelled: () => item.pausedFlag || item._removed,
         }) : null;
         item.child = null;
+        if (item.pausedFlag && !item._removed) { item.status = 'paused'; item.cropInfo = ''; this._emit(); this._pump(); return; }
+        if (!item._crop) item.cropNote = 'Black bar crop: no black bars detected — original kept untouched.';
         if (!item._crop && !item._needs8k) {
           item.cropInfo = ''; item.reencodePending = false; item.reencodeProgress = null;
           item.cropNote = 'Black bar crop: no black bars detected — original kept untouched.';
           item.filepath = item.sourcePath; item.filename = path.basename(item.filepath);
           await this._finish(item); return;
         }
-      } catch { item._crop = null; }
+      } catch (e) {
+        item.child = null;
+        if (!item._needs8k) {
+          item.cropInfo = ''; item.reencodePending = false; item.reencodeProgress = null; item._cropOnly = false;
+          item.cropNote = 'Black bar crop: skipped (detection failed: ' + e.message + ') — original kept untouched.';
+          item.filepath = item.sourcePath; item.filename = path.basename(item.filepath);
+          await this._finish(item); return;
+        }
+        item._crop = null;
+        item.cropNote = 'Black bar crop: skipped (detection failed) — 8K re-encode only.';
+      }
     }
     const crop = item._crop || null;
     const fpsCap = !!item._needs8k; // crop-only Original keeps source fps
@@ -780,7 +803,7 @@ class YoutubeManager extends EventEmitter {
       item.filepath = outPath;
       item.filename = path.basename(outPath);
       item.total = item.downloaded = fs.statSync(outPath).size;
-      item.reencodePending = false;
+      item.reencodePending = false; item._cropOnly = false;
       item.reencodeProgress = null;
       item.qualityLabel = plan.crop
         ? `${plan.crop.w}x${plan.crop.h} black bars cropped · ${plan.codecLabel} re-encoded`
@@ -803,9 +826,17 @@ class YoutubeManager extends EventEmitter {
         item.status = 'paused'; // source kept; Resume re-encodes
         this._emit(); this._pump(); return;
       }
-      item.status = 'error';
       item.filepath = item.sourcePath || item.filepath;
       item.filename = path.basename(item.filepath);
+      if (item._cropOnly) {
+        // Manual crop of a completed file failed: file is intact,
+        // row goes back to completed with the reason shown.
+        item._cropOnly = false; item.reencodePending = false;
+        item.status = 'completed'; item.error = '';
+        item.cropNote = 'Black bar crop: skipped (' + e.message + ') — original kept untouched.';
+        this._emit(); this._pump(); return;
+      }
+      item.status = 'error';
       item.error = e.message + ' Original file kept — Resume retries.';
       item.cropInfo = ''; item._crop = undefined;
       this._log('ERROR', `${item.filename}: ${item.error}`);
@@ -814,6 +845,26 @@ class YoutubeManager extends EventEmitter {
     }
   }
 
+  // v2.8.5: crop an already-completed video file in place.
+  // Same cropdetect consensus + H.265 path as post-download crop;
+  // progress via row status, no-bars/failure leaves file untouched
+  // and says so in cropNote. Resolves with the public item.
+  async cropBlackBars(id) {
+    const i = this.items.get(id);
+    if (!i) throw new Error('Download not found');
+    if (i.child || ['downloading', 'queued', 'probing', 'verifying', 'reencoding', 'scheduled'].includes(i.status))
+      throw new Error('Wait for the download to finish first');
+    if (i.quality === 'audio' || i.category !== 'Video') throw new Error('Black bar crop is for video files');
+    if (!i.filepath || !fs.existsSync(i.filepath)) throw new Error('Downloaded file not found on disk');
+    if (!this.ffmpegPath) { i.cropNote = 'Black bar crop: skipped (ffmpeg not found on this PC).'; this._emit(); return this._public(i); }
+    i.cropWanted = true; i._cropOnly = true; i._crop = undefined; i._needs8k = false;
+    i.sourcePath = i.filepath; i.reencodePending = true;
+    i.error = ''; i.pausedFlag = false; i.cropNote = '';
+    i.status = 'reencoding'; i.cropInfo = 'detecting black bars…';
+    this._emit();
+    await this._reencode(i);
+    return this._public(i);
+  }
   pause(id) {
     const i = this.items.get(id); if (!i) return;
     i.pausedFlag = true;
