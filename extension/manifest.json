@@ -1,7 +1,7 @@
 {
  "manifest_version": 3,
  "name": "OmarDM Connector",
- "version": "2.8.5",
+ "version": "2.8.6",
  "description": "IDM-style OmarDM by MD Omar Faruque: \"Download this video\" bar on any website, format list, link/download interception",
  "permissions": [
   "contextMenus",

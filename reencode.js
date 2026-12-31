@@ -110,11 +110,20 @@ function reencodePlan(probe, opts = {}) {
   const srcKbps = probe.bitrateKbps || 0;
   const maxrateKbps = srcKbps > 0 ? Math.max(1000, Math.round(srcKbps * 0.9)) : 0;
   const capArgs = maxrateKbps ? ['-maxrate', maxrateKbps + 'k', '-bufsize', (maxrateKbps * 2) + 'k'] : [];
-  const videoArgs = ['-c:v', 'libx265', '-preset', 'veryfast', '-crf', '22',
-    ...capArgs,
-    '-pix_fmt', tenBit ? 'yuv420p10le' : 'yuv420p',
-    '-profile:v', tenBit ? 'main10' : 'main', '-tag:v', 'hvc1',
-    '-x265-params', 'log-level=error'];
+  // v2.8.6 fastest-first: GPU hevc_amf (RX 5500 HEVC encode max
+  // 4096x2176) when the output fits, CPU libx265 only as last
+  // resort (8K output, or AMF missing/failing — caller retries).
+  const gpu = opts.encoder === 'hevc_amf' && outW <= 4096 && outH <= 2176;
+  const videoArgs = gpu
+    ? ['-c:v', 'hevc_amf', '-quality', 'quality', '-rc', 'cqp',
+       '-qp_i', '22', '-qp_p', '22', '-qp_b', '22',
+       '-pix_fmt', tenBit ? 'p010le' : 'nv12',
+       '-profile:v', tenBit ? 'main10' : 'main', '-tag:v', 'hvc1']
+    : ['-c:v', 'libx265', '-preset', 'veryfast', '-crf', '22',
+       ...capArgs,
+       '-pix_fmt', tenBit ? 'yuv420p10le' : 'yuv420p',
+       '-profile:v', tenBit ? 'main10' : 'main', '-tag:v', 'hvc1',
+       '-x265-params', 'log-level=error'];
   // MP4-friendly audio is copied untouched; Opus/Vorbis (YouTube)
   // becomes AAC 320k, transparent at YouTube bitrates.
   const copyAudio = ['aac', 'mp3', 'ac3', 'eac3', 'alac'].includes(probe.audioCodec);
@@ -124,9 +133,12 @@ function reencodePlan(probe, opts = {}) {
   const estBytes = probe.duration > 0 && maxrateKbps
     ? Math.round(probe.duration * maxrateKbps * 1000 / 8) : 0;
   return {
-    fps, codecLabel, tenBit, encoder: 'libx265 (CPU)', crf: 22,
-    maxrateKbps, estBytes,
-    encoderNote: 'CPU libx265 — RX 5500 GPU HEVC encode max 4K, 8K cannot use GPU',
+    fps, codecLabel, tenBit, crf: 22,
+    encoder: gpu ? 'hevc_amf (GPU)' : 'libx265 (CPU — last resort)',
+    method: gpu ? 'gpu' : 'cpu',
+    maxrateKbps: gpu ? 0 : maxrateKbps, estBytes: gpu ? 0 : estBytes,
+    encoderNote: gpu ? 'GPU hevc_amf (RX 5500, up to 4K)'
+      : 'CPU libx265 (last resort) — RX 5500 GPU HEVC encode max 4K, 8K cannot use GPU',
     crop,
     suffix: crop ? ` [Cropped ${crop.w}x${crop.h} ${codecLabel}]` : ` [8K${Math.round(fps)} ${codecLabel}]`,
     args: [
@@ -175,25 +187,35 @@ function parseCropdetect(text) {
     out.push({ w: +m[1], h: +m[2], x: +m[3], y: +m[4] });
   return out;
 }
-// Consensus across sampled frames: the modal crop must appear in a
-// majority of samples, so one dark scene cannot fake bars. Returns
-// the crop, or null when there are no (consistent) bars.
+// Consensus across sampled frames (v2.8.6): dark/full-frame
+// samples are non-informative and do not vote (a dark-blue stage
+// scene must not veto real bars, and one dark scene must not fake
+// them). Valid crops cluster within 16px; the winning cluster
+// needs >=3 votes and >=40% of valid votes.
 function consensusCrop(samples, v) {
   const valid = (samples || []).filter(c => validateCrop(c, v)).map(c => normalizeCrop(c, v));
-  if (!valid.length) return null;
-  const counts = new Map();
+  if (valid.length < 3) return null;
+  const clusters = [];
   for (const c of valid) {
+    const cl = clusters.find(k => Math.abs(k.c.w - c.w) <= 16 && Math.abs(k.c.h - c.h) <= 16 &&
+      Math.abs(k.c.x - c.x) <= 16 && Math.abs(k.c.y - c.y) <= 16);
+    if (cl) cl.members.push(c); else clusters.push({ c, members: [c] });
+  }
+  clusters.sort((a, b) => b.members.length - a.members.length);
+  const best = clusters[0];
+  if (best.members.length < 3 || best.members.length < 0.4 * valid.length) return null;
+  // Representative = most common exact crop in the winning cluster.
+  const counts = new Map();
+  for (const c of best.members) {
     const k = `${c.w}:${c.h}:${c.x}:${c.y}`;
     counts.set(k, { c, n: (counts.get(k)?.n || 0) + 1 });
   }
-  const best = [...counts.values()].sort((a, b) => b.n - a.n)[0];
-  const total = (samples || []).length;
-  return best.n * 2 > total ? best.c : null;
+  return [...counts.values()].sort((a, b) => b.n - a.n)[0].c;
 }
 function sampleTimes(duration) {
   const d = +duration || 0;
   if (d <= 0) return [0];
-  return [0.1, 0.3, 0.5, 0.7, 0.9].map(f => Math.max(0, Math.min(d - 1, d * f)));
+  return [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95].map(f => Math.max(0, Math.min(d - 1, d * f)));
 }
 // Sample frames across the file and run cropdetect on each.
 // Resolves crop|null; never rejects (detection failure = no crop,
@@ -207,8 +229,12 @@ async function detectBlackBars(ffmpegPath, file, probe, opts = {}) {
       let err = '', child;
       try {
         child = spawnTool(ffmpegPath,
+          // limit=16 (v2.8.6): limit=32 ate dark-blue stage
+          // content (luma <32) and reported no crop at all.
+          // Pure-black bars are luma 16 in limited range.
+          // reset=1 + mode=black: every frame votes on its own.
           ['-hide_banner', '-nostdin', '-ss', String(at), '-i', file,
-           '-frames:v', '24', '-vf', 'cropdetect=limit=32:round=2:reset=0',
+           '-frames:v', '12', '-vf', 'cropdetect=limit=16:round=2:reset=1:mode=black:skip=0',
            '-an', '-f', 'null', '-'], { windowsHide: true });
       } catch { return resolve(''); }
       if (opts.registerChild) opts.registerChild(child);
@@ -218,12 +244,236 @@ async function detectBlackBars(ffmpegPath, file, probe, opts = {}) {
       child.on('error', () => { clearTimeout(timer); resolve(''); });
       child.on('close', () => { clearTimeout(timer); resolve(err); });
     });
-    // Last cropdetect line of the sample = settled value for it.
-    const found = parseCropdetect(text);
-    perSample.push(found.length ? found[found.length - 1] : null);
+    // Every frame of the sample votes (reset=1); consensus
+    // clustering ignores dark/full-frame votes.
+    perSample.push(...parseCropdetect(text));
     if (opts.isCancelled && opts.isCancelled()) return null;
   }
-  return consensusCrop(perSample, v); // nulls count against consensus
+  return consensusCrop(perSample, v);
+}
+
+
+/* ---------- instant container-metadata crop (v2.8.6) ---------- */
+// Fastest crop: no re-encode at all. MP4/MOV get a `clap` (clean
+// aperture) box; MKV gets PixelCrop via mkvpropedit when present;
+// other containers stream-copy remux to MKV + PixelCrop when
+// mkvpropedit is present. Players that respect it: VLC, mpv,
+// PotPlayer/MPC (LAV), QuickTime. Pressing Crop again on an
+// already-metadata-cropped MP4 falls through to a real encode.
+function* iterBoxes(buf, start, end) {
+  let off = start;
+  while (off + 8 <= end) {
+    let size = buf.readUInt32BE(off);
+    const type = buf.toString('ascii', off + 4, off + 8);
+    let header = 8;
+    if (size === 1) { size = Number(buf.readBigUInt64BE(off + 8)); header = 16; }
+    else if (size === 0) size = end - off;
+    if (size < header || off + size > end) break;
+    yield { type, start: off, size, header, end: off + size };
+    off += size;
+  }
+}
+function findVideoTrak(moov) {
+  for (const trak of iterBoxes(moov, moov._hdr || 8, moov.length)) {
+    if (trak.type !== 'trak') continue;
+    let tkhd = null, clap = null, isVideo = false;
+    for (const b of iterBoxes(moov, trak.start + trak.header, trak.end)) {
+      if (b.type === 'tkhd') tkhd = b;
+      if (b.type === 'clap') clap = b;
+      if (b.type === 'mdia') {
+        for (const m of iterBoxes(moov, b.start + b.header, b.end))
+          if (m.type === 'hdlr' && moov.toString('ascii', m.start + m.header + 8, m.start + m.header + 12) === 'vide')
+            isVideo = true;
+      }
+    }
+    if (isVideo && tkhd) return { trak, tkhd, clap };
+  }
+  return null;
+}
+function parseClap(buf, box) {
+  if (!box || box.size < 40) return null;
+  const o = box.start + box.header;
+  const rat = i => { const d = buf.readInt32BE(o + i + 4); return d ? buf.readInt32BE(o + i) / d : 0; };
+  return { w: Math.round(rat(0)), h: Math.round(rat(8)), horizOff: rat(16), vertOff: rat(24) };
+}
+function buildClap(crop, v) {
+  const b = Buffer.alloc(40);
+  b.writeUInt32BE(40, 0); b.write('clap', 4, 'ascii');
+  const rat = (i, n, d) => { b.writeInt32BE(n, 8 + i); b.writeInt32BE(d, 8 + i + 4); };
+  rat(0, crop.w, 1); rat(8, crop.h, 1);
+  rat(16, 2 * crop.x + crop.w - v.width, 2);
+  rat(24, 2 * crop.y + crop.h - v.height, 2);
+  return b;
+}
+// Locate moov/mdat by scanning top-level box headers only.
+function scanTopBoxes(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const total = fs.fstatSync(fd).size;
+    const boxes = []; let off = 0; const head = Buffer.alloc(16);
+    while (off + 8 <= total) {
+      fs.readSync(fd, head, 0, 16, off);
+      let size = head.readUInt32BE(0);
+      const type = head.toString('ascii', 4, 8);
+      if (size === 1) size = Number(head.readBigUInt64BE(8));
+      else if (size === 0) size = total - off;
+      if (size < 8 || off + size > total) break;
+      boxes.push({ type, start: off, size, end: off + size });
+      off += size;
+    }
+    return { boxes, total };
+  } finally { fs.closeSync(fd); }
+}
+function readMoov(file) {
+  const { boxes, total } = scanTopBoxes(file);
+  const moovBox = boxes.find(b => b.type === 'moov');
+  if (!moovBox || moovBox.size > 256 * 1024 * 1024) return null;
+  const buf = Buffer.alloc(moovBox.size);
+  const fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, buf, 0, buf.length, moovBox.start); } finally { fs.closeSync(fd); }
+  buf._hdr = 8;
+  return { buf, moovBox, boxes, total };
+}
+function readMp4Clap(file) {
+  try {
+    const m = readMoov(file); if (!m) return null;
+    const t = findVideoTrak(m.buf); if (!t || !t.clap) return null;
+    return parseClap(m.buf, t.clap);
+  } catch { return null; }
+}
+async function copyRange(src, dstFd, start, end) {
+  if (end <= start) return;
+  await new Promise((resolve, reject) => {
+    const rs = fs.createReadStream(src, { start, end: end - 1 });
+    rs.on('data', c => fs.writeSync(dstFd, c));
+    rs.on('error', reject); rs.on('end', resolve);
+  });
+}
+// Insert/replace clap in a copy, adjusting moov/trak sizes and
+// stco/co64 chunk offsets when moov sits before mdat. Returns
+// {applied} | {already:true} | null (unsupported).
+async function applyMp4Clap(file, crop, v) {
+  const m = readMoov(file); if (!m) return null;
+  const t = findVideoTrak(m.buf); if (!t) return null;
+  const existing = t.clap ? parseClap(m.buf, t.clap) : null;
+  if (existing && existing.w === crop.w && existing.h === crop.h) return { already: true };
+  const clap = buildClap(crop, v);
+  let newMoov, delta = 0;
+  if (t.clap && t.clap.size === 40) {
+    newMoov = Buffer.from(m.buf); clap.copy(newMoov, t.clap.start);
+  } else if (!t.clap) {
+    delta = 40;
+    const at = t.tkhd.end;
+    newMoov = Buffer.concat([m.buf.subarray(0, at), clap, m.buf.subarray(at)]);
+    newMoov.writeUInt32BE(newMoov.readUInt32BE(0) + delta, 0);
+    newMoov.writeUInt32BE(newMoov.readUInt32BE(t.trak.start) + delta, t.trak.start);
+    const mdat = m.boxes.find(b => b.type === 'mdat');
+    if (mdat && m.moovBox.start < mdat.start) {
+      // Chunk offsets shift by delta; fix every stco/co64 in moov.
+      const fix = (start, end) => {
+        for (const b of iterBoxes(newMoov, start, end)) {
+          if (['trak', 'mdia', 'minf', 'stbl'].includes(b.type)) fix(b.start + b.header, b.end);
+          else if (b.type === 'stco' || b.type === 'co64') {
+            const n = newMoov.readUInt32BE(b.start + b.header + 4);
+            for (let i = 0; i < n; i++) {
+              const o = b.start + b.header + 8 + i * (b.type === 'stco' ? 4 : 8);
+              if (b.type === 'stco') newMoov.writeUInt32BE(newMoov.readUInt32BE(o) + delta, o);
+              else newMoov.writeBigUInt64BE(newMoov.readBigUInt64BE(o) + BigInt(delta), o);
+            }
+          }
+        }
+      };
+      fix(8, newMoov.length);
+    }
+  } else return null;
+  const tmp = file + '.omardm-clap-tmp';
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    await copyRange(file, fd, 0, m.moovBox.start);
+    fs.writeSync(fd, newMoov);
+    await copyRange(file, fd, m.moovBox.end, m.total);
+  } finally { fs.closeSync(fd); }
+  const check = readMp4Clap(tmp);
+  if (!check || check.w !== crop.w || check.h !== crop.h) {
+    try { fs.unlinkSync(tmp); } catch {}
+    return null;
+  }
+  fs.unlinkSync(file); fs.renameSync(tmp, file);
+  return { applied: true };
+}
+function findMkvpropedit(ffmpegPath, opts = {}) {
+  const cands = [opts.mkvpropeditPath,
+    ffmpegPath && path.join(path.dirname(ffmpegPath), 'mkvpropedit.exe'),
+    ffmpegPath && path.join(path.dirname(ffmpegPath), 'mkvpropedit'),
+    'mkvpropedit'].filter(Boolean);
+  for (const c of cands) {
+    try {
+      const r = require('child_process').spawnSync(c, ['--version'], { windowsHide: true });
+      if (!r.error && r.status === 0) return c;
+    } catch {}
+  }
+  return null;
+}
+function runTool(bin, args, opts = {}) {
+  return new Promise(resolve => {
+    let child;
+    try { child = spawnTool(bin, args, { windowsHide: true }); }
+    catch { return resolve(false); }
+    if (opts.registerChild) opts.registerChild(child);
+    child.on('error', () => resolve(false));
+    child.on('close', code => resolve(code === 0));
+    if (child.stdout) child.stdout.resume();
+    if (child.stderr) child.stderr.resume();
+  });
+}
+async function applyMkvPixelCrop(ffmpegPath, file, crop, v, opts = {}) {
+  const prop = findMkvpropedit(ffmpegPath, opts);
+  if (!prop) return null;
+  const ext = path.extname(file).toLowerCase();
+  let target = file, remuxed = null;
+  if (ext !== '.mkv') {
+    remuxed = uniqueOutPath(path.dirname(file),
+      path.basename(file).replace(/\.[^.]+$/, ''), ` [Cropped ${crop.w}x${crop.h}]`)
+      .replace(/\.mp4$/i, '.mkv');
+    const ok = await runTool(ffmpegPath, ['-hide_banner', '-nostdin', '-y', '-i', file,
+      '-map', '0', '-c', 'copy', remuxed], opts);
+    if (!ok) { try { fs.unlinkSync(remuxed); } catch {} return null; }
+    target = remuxed;
+  }
+  const ok = await runTool(prop, [target, '--edit', 'track:v1',
+    '--set', 'pixel-crop-top=' + crop.y,
+    '--set', 'pixel-crop-bottom=' + (v.height - crop.y - crop.h),
+    '--set', 'pixel-crop-left=' + crop.x,
+    '--set', 'pixel-crop-right=' + (v.width - crop.x - crop.w)], opts);
+  if (!ok) { if (remuxed) try { fs.unlinkSync(remuxed); } catch {} return null; }
+  return { applied: true, outPath: target };
+}
+// Returns {applied,outPath,method} | {already:true} | null.
+async function metadataCrop(ffmpegPath, file, crop, v, opts = {}) {
+  const ext = path.extname(file).toLowerCase();
+  if (['.mp4', '.mov', '.m4v'].includes(ext)) {
+    const r = await applyMp4Clap(file, crop, v);
+    if (r && r.applied) return { applied: true, outPath: file, method: 'mp4-clap' };
+    if (r && r.already) return { already: true };
+    // fall through to MKV remux if mkvpropedit exists
+  }
+  const r = await applyMkvPixelCrop(ffmpegPath, file, crop, v, opts);
+  if (r && r.applied) return { applied: true, outPath: r.outPath, method: 'mkv-pixelcrop' };
+  return null;
+}
+const _encoderCache = new Map();
+function listEncoders(ffmpegPath) {
+  if (_encoderCache.has(ffmpegPath)) return _encoderCache.get(ffmpegPath);
+  const p = new Promise(resolve => {
+    let out = '', child;
+    try { child = spawnTool(ffmpegPath, ['-hide_banner', '-encoders'], { windowsHide: true }); }
+    catch { return resolve([]); }
+    child.stdout.on('data', c => { out += c.toString(); });
+    child.on('error', () => resolve([]));
+    child.on('close', () => resolve([...out.matchAll(/^\s*[VAS.][A-Z.]{5}\s+(\S+)/gm)].map(m => m[1])));
+  });
+  _encoderCache.set(ffmpegPath, p);
+  return p;
 }
 
 // ffmpeg -progress key=value blocks -> {outTimeSec, speedX, frame}
@@ -256,6 +506,50 @@ function uniqueOutPath(dir, baseNoExt, suffix) {
 async function reencode8k(ffmpegPath, inPath, opts = {}) {
   const probe = await probeFile(ffmpegPath, inPath);
   if (!probe.video) throw new Error('Could not read the downloaded video for re-encoding');
+  const v = probe.video;
+  const crop = opts.crop && validateCrop(opts.crop, v) ? normalizeCrop(opts.crop, v) : null;
+  const cropOnly = !!crop && opts.fpsCap === false;
+  const method = opts.cropMethod || 'auto'; // auto|metadata|gpu|cpu
+  // 1) Instant container-metadata crop (crop-only; an 8K
+  //    re-encode still needs a real transcode to be playable).
+  if (cropOnly && (method === 'auto' || method === 'metadata')) {
+    const meta = await metadataCrop(ffmpegPath, inPath, crop, v, opts).catch(() => null);
+    if (meta && meta.applied) {
+      return { outPath: meta.outPath, probe, outProbe: probe, plan: {
+        crop, method: 'metadata', metaMethod: meta.method,
+        encoder: 'container metadata (instant, no re-encode)',
+        codecLabel: 'metadata crop', fps: v.fps || 0, estBytes: 0,
+        suffix: ` [Cropped ${crop.w}x${crop.h}]`,
+      } };
+    }
+    if (method === 'metadata' && !(meta && meta.already))
+      throw new Error('Metadata crop not supported for this file/container');
+    // already metadata-cropped -> user pressed Crop again:
+    // fall through to a permanent encode crop.
+  }
+  // 2) GPU hevc_amf when output fits RX 5500 (<=4096x2176) and
+  //    the encoder exists; 3) CPU libx265 last resort. A GPU
+  //    failure retries on CPU instead of failing the download.
+  const outW = crop ? crop.w : v.width, outH = crop ? crop.h : v.height;
+  const encoders = opts.encoders || await listEncoders(ffmpegPath);
+  const attempts = [];
+  if (method !== 'cpu' && outW <= 4096 && outH <= 2176 && encoders.includes('hevc_amf'))
+    attempts.push('hevc_amf');
+  if (method !== 'gpu') attempts.push('libx265');
+  if (!attempts.length) attempts.push('libx265');
+  let lastErr = null;
+  for (const encoder of attempts) {
+    try {
+      return await runEncode(ffmpegPath, inPath, probe, { ...opts, crop, encoder });
+    } catch (e) {
+      lastErr = e;
+      if (opts.isCancelled && opts.isCancelled()) throw e;
+    }
+  }
+  throw lastErr;
+}
+
+async function runEncode(ffmpegPath, inPath, probe, opts = {}) {
   const plan = reencodePlan(probe, opts);
   const dir = path.dirname(inPath);
   const base = path.basename(inPath).replace(/\.[^.]+$/, '');
@@ -270,7 +564,6 @@ async function reencode8k(ffmpegPath, inPath, opts = {}) {
     let buf = '', errTail = '';
     child.stdout.on('data', c => {
       buf += c.toString();
-      // progress blocks end with progress=continue|end
       let idx;
       while ((idx = buf.search(/^progress=(continue|end)$/m)) >= 0) {
         const end = buf.indexOf('\n', idx);
@@ -278,9 +571,6 @@ async function reencode8k(ffmpegPath, inPath, opts = {}) {
         buf = end < 0 ? '' : buf.slice(end + 1);
         const p = parseFfmpegProgress(block);
         if (opts.onProgress && probe.duration > 0) {
-          // Frame count, not out_time: copied audio packets run
-          // ahead of the buffered video encoder and would make
-          // the bar jump then fall back.
           const doneSec = p.frame > 0 ? p.frame / plan.fps : 0;
           const pct = Math.min(100, doneSec / probe.duration * 100);
           const etaSec = p.speedX > 0 && p.frame > 0
@@ -298,8 +588,6 @@ async function reencode8k(ffmpegPath, inPath, opts = {}) {
       reject(new Error('Re-encode failed: ' + line.slice(0, 220)));
     });
   });
-  // Verify the result before replacing source: cropped output must
-  // match the crop exactly (H.265); plain 8K must verify playable.
   const outProbe = await probeFile(ffmpegPath, tmpPath);
   const cropOk = plan.crop && outProbe.video && outProbe.video.codec === 'hevc' &&
     Math.abs(outProbe.video.width - plan.crop.w) <= 2 &&
@@ -320,4 +608,5 @@ module.exports = {
   parseProbe, probeFile, shortSide, isPlayable8k, needsReencode,
   targetFps, is10bit, reencodePlan, parseFfmpegProgress, reencode8k,
   normalizeCrop, validateCrop, parseCropdetect, consensusCrop, sampleTimes, detectBlackBars,
+  metadataCrop, readMp4Clap, applyMp4Clap, listEncoders,
 };
