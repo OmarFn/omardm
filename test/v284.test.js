@@ -21,7 +21,7 @@ assert.ok(a.includes('-c:a copy'));assert.ok(plan.estBytes>0);assert.ok(plan.suf
 // crop + 8K re-encode single pass caps fps
 const p8=re.reencodePlan({duration:60,bitrateKbps:80000,audioCodec:'opus',video:{codec:'av1',width:7680,height:4320,fps:60,pixFmt:'yuv420p',hdr:false}},{crop:{w:7680,h:3200,x:0,y:560},fpsCap:true});
 assert.ok(p8.args.join(' ').includes('crop=7680:3200:0:560,fps=30'));
-// settings default ON (v2.8.6) + validated
+// settings default ON (v2.8.7) + validated
 assert.strictEqual(core.DEFAULT_SETTINGS.blackBarCrop,true);
 assert.strictEqual(core.validateSettings({blackBarCrop:true}).blackBarCrop,true);
 assert.strictEqual(core.validateSettings({blackBarCrop:'yes'}).blackBarCrop,true);
@@ -30,5 +30,5 @@ const idx=fs.readFileSync('index.html','utf8'),ren=fs.readFileSync('renderer.js'
 assert.ok(idx.includes('setBlackBarCrop')&&idx.includes('Black bar crop (auto, ON by default)'));
 assert.ok(ren.includes('blackBarCrop'));assert.ok(yt.includes('detectBlackBars'));
 assert.ok(yt.includes('no black bars detected — original kept untouched'));
-assert.strictEqual(JSON.parse(fs.readFileSync('package.json','utf8')).version,'2.8.6');
+assert.strictEqual(JSON.parse(fs.readFileSync('package.json','utf8')).version,'2.8.7');
 console.log('PASS v284 black-bar crop');

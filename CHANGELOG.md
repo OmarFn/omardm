@@ -1,3 +1,6 @@
+## 2.8.7
+- Black bar detection rebuilt: per-row colour analysis of sampled frames (neutral near-black bars vs saturated dark-blue content) — single-threshold cropdetect missed real YouTube bars that encode above pure black; cropdetect at limit 16/20/24 kept as fallback
+
 ## 2.8.6
 - Black bar crop fixed for dark scenes: cropdetect limit 32 ate dark-blue stage content and found no bars; now limit=16, mode=black, reset=1, 10 sample points, dark/full-frame samples no longer veto real bars
 - Crop is fastest-path first, no encode-level time/CPU by default: instant container metadata crop (MP4 clap box / MKV PixelCrop via mkvpropedit when present, stream-copy remux for other containers), then GPU hevc_amf encode up to 4K, CPU libx265 only as last resort (8K or AMF missing/failing, labelled as such). Pressing "Crop black bars" again on a metadata-cropped MP4 does a permanent GPU/CPU re-encode crop

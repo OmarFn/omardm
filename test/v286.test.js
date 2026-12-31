@@ -30,13 +30,13 @@ assert.strictEqual(gpu8k.method, 'cpu', 'AMF cannot encode 8K output');
 const yt = fs.readFileSync('youtube.js', 'utf8'), idx = fs.readFileSync('index.html', 'utf8');
 assert.ok(yt.includes('instant container metadata') && yt.includes('permanent GPU/CPU'));
 assert.ok(idx.includes('fastest path first') && idx.includes('hevc_amf'));
-assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.6');
-assert.ok(fs.readFileSync('main.js', 'utf8').includes("const VERSION = '2.8.6'"));
-assert.strictEqual(JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).version, '2.8.6');
-const nsi = fs.readFileSync('installer-2.8.6.nsi', 'utf8');
-assert.ok(nsi.includes('OmarDM-Setup-2.8.6.exe') && nsi.includes('MD Omar Faruque'));
+assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.7');
+assert.ok(fs.readFileSync('main.js', 'utf8').includes("const VERSION = '2.8.7'"));
+assert.strictEqual(JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).version, '2.8.7');
+const nsi = fs.readFileSync('installer-2.8.7.nsi', 'utf8');
+assert.ok(nsi.includes('OmarDM-Setup-2.8.7.exe') && nsi.includes('MD Omar Faruque'));
 const src = fs.readFileSync('reencode.js', 'utf8');
-assert.ok(src.includes('cropdetect=limit=16:round=2:reset=1:mode=black'), 'dark-blue-safe cropdetect');
+assert.ok(src.includes('analyzeGrayFrames'), 'dark-blue-safe cropdetect');
 
 // 4) real ffmpeg: dark-blue stage letterbox (Omar's screenshot case).
 //    limit=32 ate the dark-blue content and found nothing.

@@ -217,37 +217,127 @@ function sampleTimes(duration) {
   if (d <= 0) return [0];
   return [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95].map(f => Math.max(0, Math.min(d - 1, d * f)));
 }
-// Sample frames across the file and run cropdetect on each.
-// Resolves crop|null; never rejects (detection failure = no crop,
-// original kept — caller says so truthfully).
-async function detectBlackBars(ffmpegPath, file, probe, opts = {}) {
-  const v = probe && probe.video;
-  if (!v) return null;
-  const perSample = [];
+// Per-row/column luma analysis (v2.8.7): the reliable detector.
+// cropdetect with a single limit fails on real YouTube files:
+// limit=16 misses bars that encode slightly above pure black
+// (luma 17-24 after VP9 compression), limit>=28 eats dark-blue
+// stage content. Here we decode a few small gray frames and look
+// at each row across ALL samples: a bar row stays near-uniform
+// near-black in every frame, while a content row eventually
+// shows stage lights, a logo, or brighter blue somewhere.
+function analyzeGrayFrames(frames, w, h, v) {
+  // frames are rgb24 buffers (w*h*3). Bars are NEUTRAL near-black
+  // (R~G~B, low); dark-blue stage content has B>>R even when its
+  // luma is almost as low as the bars — colour separates them.
+  if (!frames.length || !w || !h || !v) return null;
+  const mk = n => ({ bright: new Array(n).fill(0), sat: new Array(n).fill(0), std: new Array(n).fill(0) });
+  const rows = mk(h), cols = mk(w);
+  const lineStats = (get, n) => {
+    let bright = 0, sat = 0, sum = 0; const lumas = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const [r, g, b] = get(i);
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      bright += mx; sat += mx - mn;
+      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b; lumas[i] = l; sum += l;
+    }
+    const mean = sum / n; let varSum = 0;
+    for (let i = 0; i < n; i++) { const d = lumas[i] - mean; varSum += d * d; }
+    return { bright: bright / n, sat: sat / n, std: Math.sqrt(varSum / n) };
+  };
+  for (const f of frames) {
+    for (let y = 0; y < h; y++) {
+      const st = lineStats(i => { const o = (y * w + i) * 3; return [f[o], f[o + 1], f[o + 2]]; }, w);
+      if (st.bright > rows.bright[y]) rows.bright[y] = st.bright;
+      if (st.sat > rows.sat[y]) rows.sat[y] = st.sat;
+      if (st.std > rows.std[y]) rows.std[y] = st.std;
+    }
+    for (let x = 0; x < w; x++) {
+      const st = lineStats(i => { const o = (i * w + x) * 3; return [f[o], f[o + 1], f[o + 2]]; }, h);
+      if (st.bright > cols.bright[x]) cols.bright[x] = st.bright;
+      if (st.sat > cols.sat[x]) cols.sat[x] = st.sat;
+      if (st.std > cols.std[x]) cols.std[x] = st.std;
+    }
+  }
+  const isBar = (a, i) => a.bright[i] <= 46 && a.sat[i] <= 16 && a.std[i] <= 9;
+  let top = 0; while (top < h && isBar(rows, top)) top++;
+  let bottom = 0; while (bottom < h - top && isBar(rows, h - 1 - bottom)) bottom++;
+  let left = 0; while (left < w && isBar(cols, left)) left++;
+  let right = 0; while (right < w - left && isBar(cols, w - 1 - right)) right++;
+  const sym = (a, b, total) => {
+    if (a < 2 && b < 2) return [0, 0];
+    if (Math.abs(a - b) > Math.max(4, total * 0.04)) { const m = Math.min(a, b); return [m, m]; }
+    return [a, b];
+  };
+  [top, bottom] = sym(top, bottom, h);
+  [left, right] = sym(left, right, w);
+  const sx = v.width / w, sy = v.height / h;
+  const crop = normalizeCrop({
+    x: left * sx, y: top * sy,
+    w: v.width - (left + right) * sx, h: v.height - (top + bottom) * sy,
+  }, v);
+  return validateCrop(crop, v) ? crop : null;
+}
+async function extractGrayFrames(ffmpegPath, file, probe, opts = {}) {
+  const v = probe.video;
+  const w = 320, h = Math.max(2, Math.round(v.height * w / v.width / 2) * 2);
+  const frames = [];
   for (const at of sampleTimes(probe.duration)) {
-    const text = await new Promise(resolve => {
-      let err = '', child;
+    const buf = await new Promise(resolve => {
+      let child; const chunks = [];
       try {
         child = spawnTool(ffmpegPath,
-          // limit=16 (v2.8.6): limit=32 ate dark-blue stage
-          // content (luma <32) and reported no crop at all.
-          // Pure-black bars are luma 16 in limited range.
-          // reset=1 + mode=black: every frame votes on its own.
           ['-hide_banner', '-nostdin', '-ss', String(at), '-i', file,
-           '-frames:v', '12', '-vf', 'cropdetect=limit=16:round=2:reset=1:mode=black:skip=0',
-           '-an', '-f', 'null', '-'], { windowsHide: true });
-      } catch { return resolve(''); }
+           '-frames:v', '1', '-vf', `scale=${w}:${h},format=rgb24`,
+           '-an', '-f', 'rawvideo', '-'], { windowsHide: true });
+      } catch { return resolve(null); }
       if (opts.registerChild) opts.registerChild(child);
       const timer = setTimeout(() => { try { child.kill(); } catch {} }, 90000);
       if (timer.unref) timer.unref();
-      child.stderr.on('data', c => { err += c.toString(); });
-      child.on('error', () => { clearTimeout(timer); resolve(''); });
-      child.on('close', () => { clearTimeout(timer); resolve(err); });
+      child.stdout.on('data', c => chunks.push(c));
+      child.stderr.resume();
+      child.on('error', () => { clearTimeout(timer); resolve(null); });
+      child.on('close', () => { clearTimeout(timer); resolve(Buffer.concat(chunks)); });
     });
-    // Every frame of the sample votes (reset=1); consensus
-    // clustering ignores dark/full-frame votes.
-    perSample.push(...parseCropdetect(text));
-    if (opts.isCancelled && opts.isCancelled()) return null;
+    if (buf && buf.length >= w * h * 3) frames.push(buf.subarray(0, w * h * 3));
+    if (opts.isCancelled && opts.isCancelled()) return { frames, w, h };
+  }
+  return { frames, w, h };
+}
+// Sample frames and detect bars. Primary: per-row luma analysis.
+// Fallback: cropdetect at several limits, most common non-full
+// crop wins. Resolves crop|null; never rejects.
+async function detectBlackBars(ffmpegPath, file, probe, opts = {}) {
+  const v = probe && probe.video;
+  if (!v) return null;
+  try {
+    const { frames, w, h } = await extractGrayFrames(ffmpegPath, file, probe, opts);
+    const byRows = analyzeGrayFrames(frames, w, h, v);
+    if (byRows) return byRows;
+  } catch {}
+  if (opts.isCancelled && opts.isCancelled()) return null;
+  const perSample = [];
+  for (const limit of [16, 20, 24]) {
+    for (const at of sampleTimes(probe.duration)) {
+      const text = await new Promise(resolve => {
+        let err = '', child;
+        try {
+          child = spawnTool(ffmpegPath,
+            ['-hide_banner', '-nostdin', '-ss', String(at), '-i', file,
+             '-frames:v', '12', '-vf', `cropdetect=limit=${limit}:round=2:reset=1:mode=black:skip=0`,
+             '-an', '-f', 'null', '-'], { windowsHide: true });
+        } catch { return resolve(''); }
+        if (opts.registerChild) opts.registerChild(child);
+        const timer = setTimeout(() => { try { child.kill(); } catch {} }, 90000);
+        if (timer.unref) timer.unref();
+        child.stderr.on('data', c => { err += c.toString(); });
+        child.on('error', () => { clearTimeout(timer); resolve(''); });
+        child.on('close', () => { clearTimeout(timer); resolve(err); });
+      });
+      perSample.push(...parseCropdetect(text));
+      if (opts.isCancelled && opts.isCancelled()) return null;
+    }
+    const found = consensusCrop(perSample, v);
+    if (found) return found;
   }
   return consensusCrop(perSample, v);
 }
@@ -608,5 +698,5 @@ module.exports = {
   parseProbe, probeFile, shortSide, isPlayable8k, needsReencode,
   targetFps, is10bit, reencodePlan, parseFfmpegProgress, reencode8k,
   normalizeCrop, validateCrop, parseCropdetect, consensusCrop, sampleTimes, detectBlackBars,
-  metadataCrop, readMp4Clap, applyMp4Clap, listEncoders,
+  metadataCrop, readMp4Clap, applyMp4Clap, listEncoders, analyzeGrayFrames,
 };

@@ -31,7 +31,7 @@ assert(media.includes("closest('a[href]')"),'link click intercept');
 assert(media.includes('preventDefault'),'link preventDefault');
 const man=JSON.parse(read('extension/manifest.json'));
 assert(man.permissions.includes('downloads')&&man.permissions.includes('storage'),'perms');
-assert.strictEqual(man.version,'2.8.6');
+assert.strictEqual(man.version,'2.8.7');
 assert(man.web_accessible_resources[0].resources.includes('icons/icon48.png'),'logo WAR');
 console.log('PASS interception + manifest');
 // logo industry files

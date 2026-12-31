@@ -26,11 +26,11 @@ assert.ok(main.includes("ipcMain.handle('dl:cropBlackBars'") && pre.includes('cr
 for (const s of ['skipped (turned off in Settings)', 'skipped (ffmpeg not found',
                  'skipped (playlist)', 'skipped (audio only)', 'no black bars detected'])
   assert.ok(yt.includes(s), 'outcome note: ' + s);
-assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.6');
-assert.ok(main.includes("const VERSION = '2.8.6'"));
-assert.strictEqual(JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).version, '2.8.6');
-const nsi = fs.readFileSync('installer-2.8.6.nsi', 'utf8');
-assert.ok(nsi.includes('OmarDM-Setup-2.8.6.exe') && nsi.includes('MD Omar Faruque'));
+assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.7');
+assert.ok(main.includes("const VERSION = '2.8.7'"));
+assert.strictEqual(JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).version, '2.8.7');
+const nsi = fs.readFileSync('installer-2.8.7.nsi', 'utf8');
+assert.ok(nsi.includes('OmarDM-Setup-2.8.7.exe') && nsi.includes('MD Omar Faruque'));
 
 // 3) real ffmpeg: crop a completed letterboxed VP9-in-mp4-style file
 //    in place via the button path; no-bar file stays untouched.
