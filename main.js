@@ -26,7 +26,7 @@ const updater = require('./updater');
 const omarweb = require('./omarweb');
 const { execFileSync, execFile } = require('child_process');
 
-const VERSION = '2.8.3';
+const VERSION = '2.8.4';
 const PUBLISHER = 'MD Omar Faruque';
 let win = null, tray = null, quitting = false;
 const userData = () => app.getPath('userData');
@@ -86,6 +86,7 @@ const yt = new YoutubeManager({
   speedLimitKBs: settings.speedLimitKBs,
   autoChecksum: settings.autoChecksum, checksumAlgo: settings.checksumAlgo,
   cookiesBrowser: settings.cookiesBrowser,
+  blackBarCrop: settings.blackBarCrop,
   onLog: log,
 });
 function restoreDownloads() {

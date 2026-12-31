@@ -227,7 +227,7 @@ function updateRow(row, i) {
   const live = i.status === 'downloading';
   const reenc = i.status === 'reencoding';
   setText(row.spd, live ? bytes(i.speed) + '/s · ' + speed(i.speed)
-    : reenc ? 'Re-encoding 8K H.265 CPU libx265 (GPU max 4K)' + (i.reencodeEstBytes ? ' · est ' + bytes(i.reencodeEstBytes) : '') + (i.reencodeProgress && i.reencodeProgress.speedX ? ' · ' + i.reencodeProgress.speedX.toFixed(2) + 'x' : '') : '');
+    : reenc ? (i.cropInfo ? 'Cropping black bars → ' + i.cropInfo + ' · H.265 re-encode' : 'Re-encoding 8K H.265 CPU libx265 (GPU max 4K)') + (i.reencodeEstBytes ? ' · est ' + bytes(i.reencodeEstBytes) : '') + (i.reencodeProgress && i.reencodeProgress.speedX ? ' · ' + i.reencodeProgress.speedX.toFixed(2) + 'x' : '') : '');
   setText(row.eta, live || reenc ? 'ETA ' + eta(i.eta) : '');
   setText(row.conn, live && segCount ? segCount + ' connections' : '');
   setText(row.sched, i.status === 'scheduled' && i.scheduledAt ? 'Starts ' + fmtTime(i.scheduledAt) : '');
@@ -235,7 +235,7 @@ function updateRow(row, i) {
   setText(row.cksum, ck);
   row.cksum.className = 'cksum ' + (i.checksum && i.checksum.status === 'mismatch' ? 'bad'
     : i.checksum && ['verified', 'computed'].includes(i.checksum.status) ? 'ok' : '');
-  setText(row.err, i.error ? i.error : '');
+  setText(row.err, i.error ? i.error : (i.cropNote || ''));
   renderDetails(row, i);
 }
 let lastOrder = '';
@@ -479,6 +479,7 @@ $('#btnSettings').onclick = () => {
   $('#setChecksumAlgo').value = s.checksumAlgo || 'sha256';
   $('#setAutoChecksum').checked = s.autoChecksum !== false;
   $('#setAllowPrivate').checked = !!s.allowPrivateNetwork;
+  $('#setBlackBarCrop').checked = !!s.blackBarCrop;
   $('#setUA').value = s.userAgent || '';
   $('#setCookies').value = s.cookiesBrowser || '';
   $('#setCatRules').value = rulesToText(s.categoryRules);
@@ -510,6 +511,7 @@ $('#setSave').onclick = async () => {
     checksumAlgo: $('#setChecksumAlgo').value,
     autoChecksum: $('#setAutoChecksum').checked,
     allowPrivateNetwork: $('#setAllowPrivate').checked,
+    blackBarCrop: $('#setBlackBarCrop').checked,
     userAgent: $('#setUA').value.trim(),
     cookiesBrowser: $('#setCookies').value,
     categoryRules: textToRules($('#setCatRules').value),

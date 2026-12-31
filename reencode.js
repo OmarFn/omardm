@@ -88,18 +88,23 @@ function is10bit(v) {
 }
 
 // Build the ffmpeg plan. Pure function so tests can pin it down.
-function reencodePlan(probe) {
+// opts.crop {w,h,x,y}: black-bar crop (v2.8.4) in the same pass.
+// opts.fpsCap=false keeps source fps (crop-only of an Original);
+// default caps to <=30 for the 8K PC-playable path.
+function reencodePlan(probe, opts = {}) {
   const v = probe.video;
-  const fps = targetFps(v.fps);
+  const crop = opts.crop && validateCrop(opts.crop, v) ? normalizeCrop(opts.crop, v) : null;
+  const fps = opts.fpsCap === false && v.fps > 0 ? Math.round(v.fps * 100) / 100 : targetFps(v.fps);
   const tenBit = is10bit(v);
   const codecLabel = 'H.265';
   // Scale only if bigger than 8K class (12K/16K fallback): keep the
   // long side at 7680, aspect preserved, even dimensions.
+  const outW = crop ? crop.w : v.width, outH = crop ? crop.h : v.height;
   let scale = '';
-  if (Math.max(v.width, v.height) > 7680) {
-    scale = v.width >= v.height ? ',scale=7680:-2:flags=lanczos' : ',scale=-2:7680:flags=lanczos';
+  if (Math.max(outW, outH) > 7680) {
+    scale = outW >= outH ? ',scale=7680:-2:flags=lanczos' : ',scale=-2:7680:flags=lanczos';
   }
-  const filters = `fps=${fps}${scale}`;
+  const filters = (crop ? `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},` : '') + `fps=${fps}${scale}`;
   // Cap at ~90% of source total bitrate (fps is halved, HEVC is
   // efficient) so output stays <= original size where possible.
   const srcKbps = probe.bitrateKbps || 0;
@@ -122,7 +127,8 @@ function reencodePlan(probe) {
     fps, codecLabel, tenBit, encoder: 'libx265 (CPU)', crf: 22,
     maxrateKbps, estBytes,
     encoderNote: 'CPU libx265 — RX 5500 GPU HEVC encode max 4K, 8K cannot use GPU',
-    suffix: ` [8K${Math.round(fps)} ${codecLabel}]`,
+    crop,
+    suffix: crop ? ` [Cropped ${crop.w}x${crop.h} ${codecLabel}]` : ` [8K${Math.round(fps)} ${codecLabel}]`,
     args: [
       '-hide_banner', '-nostdin', '-y',
       '-i', '{IN}',
@@ -136,6 +142,88 @@ function reencodePlan(probe) {
       '{OUT}',
     ],
   };
+}
+
+
+/* ---------- black-bar crop (v2.8.4) ---------- */
+// Even dimensions/offsets (H.265 4:2:0), inside the frame.
+function normalizeCrop(c, v) {
+  if (!c || !v) return null;
+  const even = n => Math.max(0, Math.floor(+n / 2) * 2);
+  let w = even(c.w), h = even(c.h), x = even(c.x), y = even(c.y);
+  if (x + w > v.width) w = even(v.width - x);
+  if (y + h > v.height) h = even(v.height - y);
+  return { w, h, x, y };
+}
+// Real bars only: something actually removed (>=8px on a side),
+// crop keeps >=25% of the frame (a dark scene must not shrink the
+// video to a postage stamp), sane minimum size.
+function validateCrop(c, v) {
+  if (!c || !v || !v.width || !v.height) return false;
+  const n = normalizeCrop(c, v);
+  if (!n || n.w < 64 || n.h < 64) return false;
+  if (n.x + n.w > v.width || n.y + n.h > v.height) return false;
+  const removedX = v.width - n.w, removedY = v.height - n.h;
+  if (removedX < 8 && removedY < 8) return false; // no bars / full frame
+  if (n.w * n.h < 0.25 * v.width * v.height) return false;
+  return true;
+}
+// All crop=w:h:x:y values in cropdetect stderr.
+function parseCropdetect(text) {
+  const out = [];
+  for (const m of String(text || '').matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g))
+    out.push({ w: +m[1], h: +m[2], x: +m[3], y: +m[4] });
+  return out;
+}
+// Consensus across sampled frames: the modal crop must appear in a
+// majority of samples, so one dark scene cannot fake bars. Returns
+// the crop, or null when there are no (consistent) bars.
+function consensusCrop(samples, v) {
+  const valid = (samples || []).filter(c => validateCrop(c, v)).map(c => normalizeCrop(c, v));
+  if (!valid.length) return null;
+  const counts = new Map();
+  for (const c of valid) {
+    const k = `${c.w}:${c.h}:${c.x}:${c.y}`;
+    counts.set(k, { c, n: (counts.get(k)?.n || 0) + 1 });
+  }
+  const best = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  const total = (samples || []).length;
+  return best.n * 2 > total ? best.c : null;
+}
+function sampleTimes(duration) {
+  const d = +duration || 0;
+  if (d <= 0) return [0];
+  return [0.1, 0.3, 0.5, 0.7, 0.9].map(f => Math.max(0, Math.min(d - 1, d * f)));
+}
+// Sample frames across the file and run cropdetect on each.
+// Resolves crop|null; never rejects (detection failure = no crop,
+// original kept — caller says so truthfully).
+async function detectBlackBars(ffmpegPath, file, probe, opts = {}) {
+  const v = probe && probe.video;
+  if (!v) return null;
+  const perSample = [];
+  for (const at of sampleTimes(probe.duration)) {
+    const text = await new Promise(resolve => {
+      let err = '', child;
+      try {
+        child = spawnTool(ffmpegPath,
+          ['-hide_banner', '-nostdin', '-ss', String(at), '-i', file,
+           '-frames:v', '24', '-vf', 'cropdetect=limit=32:round=2:reset=0',
+           '-an', '-f', 'null', '-'], { windowsHide: true });
+      } catch { return resolve(''); }
+      if (opts.registerChild) opts.registerChild(child);
+      const timer = setTimeout(() => { try { child.kill(); } catch {} }, 90000);
+      if (timer.unref) timer.unref();
+      child.stderr.on('data', c => { err += c.toString(); });
+      child.on('error', () => { clearTimeout(timer); resolve(''); });
+      child.on('close', () => { clearTimeout(timer); resolve(err); });
+    });
+    // Last cropdetect line of the sample = settled value for it.
+    const found = parseCropdetect(text);
+    perSample.push(found.length ? found[found.length - 1] : null);
+    if (opts.isCancelled && opts.isCancelled()) return null;
+  }
+  return consensusCrop(perSample, v); // nulls count against consensus
 }
 
 // ffmpeg -progress key=value blocks -> {outTimeSec, speedX, frame}
@@ -168,7 +256,7 @@ function uniqueOutPath(dir, baseNoExt, suffix) {
 async function reencode8k(ffmpegPath, inPath, opts = {}) {
   const probe = await probeFile(ffmpegPath, inPath);
   if (!probe.video) throw new Error('Could not read the downloaded video for re-encoding');
-  const plan = reencodePlan(probe);
+  const plan = reencodePlan(probe, opts);
   const dir = path.dirname(inPath);
   const base = path.basename(inPath).replace(/\.[^.]+$/, '');
   const outPath = uniqueOutPath(dir, base, plan.suffix);
@@ -210,12 +298,17 @@ async function reencode8k(ffmpegPath, inPath, opts = {}) {
       reject(new Error('Re-encode failed: ' + line.slice(0, 220)));
     });
   });
-  // Verify the result really is playable 8K before replacing source.
+  // Verify the result before replacing source: cropped output must
+  // match the crop exactly (H.265); plain 8K must verify playable.
   const outProbe = await probeFile(ffmpegPath, tmpPath);
-  if (!isPlayable8k(outProbe.video)) {
+  const cropOk = plan.crop && outProbe.video && outProbe.video.codec === 'hevc' &&
+    Math.abs(outProbe.video.width - plan.crop.w) <= 2 &&
+    Math.abs(outProbe.video.height - plan.crop.h) <= 2;
+  if (plan.crop ? !cropOk : !isPlayable8k(outProbe.video)) {
     try { fs.unlinkSync(tmpPath); } catch {}
     const v = outProbe.video;
-    throw new Error('Re-encoded file did not verify as 8K <=30fps H.264/H.265' +
+    throw new Error((plan.crop ? 'Cropped file did not verify as ' + plan.crop.w + 'x' + plan.crop.h + ' H.265'
+      : 'Re-encoded file did not verify as 8K <=30fps H.264/H.265') +
       (v ? ` (got ${v.width}x${v.height} ${v.fps}fps ${v.codec})` : ''));
   }
   fs.renameSync(tmpPath, outPath);
@@ -226,4 +319,5 @@ module.exports = {
   TARGET_SHORT_SIDE, MAX_FPS,
   parseProbe, probeFile, shortSide, isPlayable8k, needsReencode,
   targetFps, is10bit, reencodePlan, parseFfmpegProgress, reencode8k,
+  normalizeCrop, validateCrop, parseCropdetect, consensusCrop, sampleTimes, detectBlackBars,
 };

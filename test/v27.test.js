@@ -8,6 +8,6 @@ const main=read('main.js'),html=read('index.html'),renderer=read('renderer.js');
 for(const x of ['WebContentsView',"persist:omarweb",'will-download','Download this page media','browser:newTab','setPermissionRequestHandler'])assert.ok(main.includes(x),x);
 for(const x of ['OmarWeb','bwAddress','Download media','Bookmarks / History'])assert.ok(html.includes(x),x);
 assert.ok(renderer.includes('showBrowser'));
-assert.strictEqual(JSON.parse(read('package.json')).version,'2.8.3');
+assert.strictEqual(JSON.parse(read('package.json')).version,'2.8.4');
 assert.ok(read('electron-builder.yml').includes('omarweb.js'));
 console.log('v27 OmarWeb tests passed');

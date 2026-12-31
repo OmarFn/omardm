@@ -279,7 +279,7 @@ function parseFormats(info) {
         (orig.fps ? ' · ' + Math.round(orig.fps) + 'fps' : '') +
         (orig.codecLabel ? ' ' + orig.codecLabel : ''),
       pcPlayable: isPcPlayable(orig), reencode: false, original: true,
-      note: 'Original 8K source file downloaded untouched. May not play smoothly on this PC (no 8K hardware decode); choose Re-encode for PC playback.',
+      note: 'Original 8K source file downloaded untouched. May not play smoothly on this PC (no 8K hardware decode); choose Re-encode for PC playback. If Settings → Black bar crop (auto) is on, bars are cropped after download, which re-encodes H.265 (no bars = untouched).',
     });
   }
   qualities.push({
@@ -405,6 +405,7 @@ class YoutubeManager extends EventEmitter {
     this.checksumAlgo = opts.checksumAlgo || 'sha256';
     this.onLog = typeof opts.onLog === 'function' ? opts.onLog : () => {};
     this.cookiesBrowser = opts.cookiesBrowser || '';
+    this.blackBarCrop = !!opts.blackBarCrop; // v2.8.4 Settings toggle, default off
     this._schedTick = setInterval(() => this._promoteScheduled(), 10000);
     if (this._schedTick.unref) this._schedTick.unref();
   }
@@ -415,6 +416,7 @@ class YoutubeManager extends EventEmitter {
     if (s.autoChecksum !== undefined) this.autoChecksum = !!s.autoChecksum;
     if (s.checksumAlgo) this.checksumAlgo = s.checksumAlgo;
     if (s.cookiesBrowser !== undefined) this.cookiesBrowser = s.cookiesBrowser;
+    if (s.blackBarCrop !== undefined) this.blackBarCrop = !!s.blackBarCrop;
     this._pump();
   }
   _log(level, msg) { try { this.onLog(level, msg); } catch {} }
@@ -438,7 +440,7 @@ class YoutubeManager extends EventEmitter {
     }
   }
   list() { return [...this.items.values()].map(i => this._public(i)); }
-  _public(i) { const { child, stderrTail, _removed, _deleteFileOnRemove, ...rest } = i; return { ...rest, segments: [], checksum: i.checksum ? { ...i.checksum } : null }; }
+  _public(i) { const { child, stderrTail, _removed, _deleteFileOnRemove, _crop, _needs8k, ...rest } = i; return { ...rest, segments: [], checksum: i.checksum ? { ...i.checksum } : null }; }
   serialize() { return this.list().map(i => ({ ...i, speed: 0, eta: null })); }
   restore(arr = []) {
     for (const raw of arr) {
@@ -538,6 +540,11 @@ class YoutubeManager extends EventEmitter {
       // v2.6.0: PC/Best picks re-encode an unplayable 8K source
       // after download; an explicit plain format pick stays raw.
       reencodeWanted: quality === 'best' || /^(pc8k|reenc8k)/.test(quality),
+      // v2.8.4: black-bar crop (Settings toggle or per-download
+      // opts.crop). Works for Original too — crop implies H.265
+      // re-encode, labelled as such; no bars = untouched.
+      cropWanted: quality !== 'audio' && (opts.crop !== undefined ? !!opts.crop : this.blackBarCrop),
+      cropInfo: '', cropNote: '',
       reencodePending: false, sourcePath: '', reencodeProgress: null,
     };
     this.items.set(item.id, item);
@@ -635,18 +642,38 @@ class YoutubeManager extends EventEmitter {
         // counts as completed. Explicit plain format picks, files
         // below 8K, playlists, and expected-checksum downloads
         // stay untouched.
-        if (item.reencodeWanted && !item.playlist && this.ffmpegPath &&
+        if ((item.reencodeWanted || item.cropWanted) && !item.playlist && this.ffmpegPath &&
             !(item.checksum && item.checksum.expected) &&
             item.filepath && fs.existsSync(item.filepath)) {
           const probe = await reencode.probeFile(this.ffmpegPath, item.filepath);
           if (item._removed) { this._pump(); return; }
-          if (reencode.needsReencode(probe.video)) {
+          const needs8k = item.reencodeWanted && reencode.needsReencode(probe.video);
+          let crop = null;
+          if (item.cropWanted && probe.video) {
+            item.status = 'reencoding'; item.cropInfo = 'detecting black bars…'; this._emit();
+            crop = await reencode.detectBlackBars(this.ffmpegPath, item.filepath, probe, {
+              registerChild: c => { item.child = c; },
+              isCancelled: () => item.pausedFlag || item._removed,
+            });
+            item.child = null;
+            if (item._removed) { this._pump(); return; }
+            if (item.pausedFlag) {
+              item.cropInfo = ''; item.sourcePath = item.filepath;
+              item.reencodePending = true; item.status = 'paused';
+              this._emit(); this._pump(); return;
+            }
+            if (!crop && !needs8k)
+              item.cropNote = 'Black bar crop: no black bars detected — original kept untouched.';
+          }
+          if (needs8k || crop) {
             item.sourcePath = item.filepath;
             item.reencodePending = true;
+            item._crop = crop; item._needs8k = needs8k;
             if (item.pausedFlag) { item.status = 'paused'; this._emit(); this._pump(); return; }
             this._reencode(item);
             return;
           }
+          item.cropInfo = '';
         }
         await this._finish(item);
       } else if (attempt === 0 && /requested format is not available/i.test(item.stderrTail)) {
@@ -704,12 +731,35 @@ class YoutubeManager extends EventEmitter {
   async _reencode(item) {
     item.status = 'reencoding'; item.error = ''; item.pausedFlag = false;
     item.reencodeProgress = { pct: 0, speedX: 0, etaSec: null };
-    try { const pr = await reencode.probeFile(this.ffmpegPath, item.sourcePath); if (pr.video) item.reencodeEstBytes = reencode.reencodePlan(pr).estBytes; } catch {}
+    // Resume path: crop decision was not persisted, re-detect.
+    if (item.cropWanted && item._crop === undefined) {
+      try {
+        const pr0 = await reencode.probeFile(this.ffmpegPath, item.sourcePath);
+        item._needs8k = item.reencodeWanted && reencode.needsReencode(pr0.video);
+        item.cropInfo = 'detecting black bars…'; this._emit();
+        item._crop = pr0.video ? await reencode.detectBlackBars(this.ffmpegPath, item.sourcePath, pr0, {
+          registerChild: c => { item.child = c; },
+          isCancelled: () => item.pausedFlag || item._removed,
+        }) : null;
+        item.child = null;
+        if (!item._crop && !item._needs8k) {
+          item.cropInfo = ''; item.reencodePending = false; item.reencodeProgress = null;
+          item.cropNote = 'Black bar crop: no black bars detected — original kept untouched.';
+          item.filepath = item.sourcePath; item.filename = path.basename(item.filepath);
+          await this._finish(item); return;
+        }
+      } catch { item._crop = null; }
+    }
+    const crop = item._crop || null;
+    const fpsCap = !!item._needs8k; // crop-only Original keeps source fps
+    item.cropInfo = crop ? `${crop.w}x${crop.h}` : '';
+    try { const pr = await reencode.probeFile(this.ffmpegPath, item.sourcePath); if (pr.video) item.reencodeEstBytes = reencode.reencodePlan(pr, { crop, fpsCap }).estBytes; } catch {}
     item.eta = null;
     this._log('INFO', `Re-encoding ${item.filename} to 8K <=30fps H.264/H.265`);
     this._emit();
     try {
       const { outPath, plan } = await reencode.reencode8k(this.ffmpegPath, item.sourcePath, {
+        crop, fpsCap,
         registerChild: c => { item.child = c; },
         onProgress: pr => {
           item.reencodeProgress = pr;
@@ -732,7 +782,11 @@ class YoutubeManager extends EventEmitter {
       item.total = item.downloaded = fs.statSync(outPath).size;
       item.reencodePending = false;
       item.reencodeProgress = null;
-      item.qualityLabel = `4320p (8K) ${Math.round(plan.fps)}fps ${plan.codecLabel} reencoded`;
+      item.qualityLabel = plan.crop
+        ? `${plan.crop.w}x${plan.crop.h} black bars cropped · ${plan.codecLabel} re-encoded`
+        : `4320p (8K) ${Math.round(plan.fps)}fps ${plan.codecLabel} reencoded`;
+      if (plan.crop) item.cropNote = `Black bars cropped to ${plan.crop.w}x${plan.crop.h} (H.265 re-encode).`;
+      item.cropInfo = '';
       this._log('INFO', `Re-encoded to ${item.filename}`);
       await this._finish(item);
     } catch (e) {
@@ -752,7 +806,8 @@ class YoutubeManager extends EventEmitter {
       item.status = 'error';
       item.filepath = item.sourcePath || item.filepath;
       item.filename = path.basename(item.filepath);
-      item.error = e.message + ' Original 8K file kept — Resume retries re-encoding.';
+      item.error = e.message + ' Original file kept — Resume retries.';
+      item.cropInfo = ''; item._crop = undefined;
       this._log('ERROR', `${item.filename}: ${item.error}`);
       this.emit('failed', this._public(item));
       this._emit(); this._pump();

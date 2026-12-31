@@ -163,6 +163,7 @@ const DEFAULT_SETTINGS = {
   categoryRules: {}, userAgent: '', maxRetries: 5, confirmDeleteFile: true,
   cookiesBrowser: '', // ''|chrome|edge|firefox|brave|opera (logged-in sites)
   allowPrivateNetwork: false, // explicit opt-in for LAN/localhost downloads
+  blackBarCrop: false, // v2.8.4 opt-in: auto-crop letterbox/pillarbox (implies re-encode)
 };
 function validateSettings(input, base = DEFAULT_SETTINGS) {
   const s = { ...base };
@@ -175,7 +176,7 @@ function validateSettings(input, base = DEFAULT_SETTINGS) {
   num('maxRetries', 0, 20); num('settingsVersion', 0, 99);
   ['clipboardWatch', 'categoryFolders', 'closeToTray', 'notifications',
    'startWithWindows', 'autoChecksum', 'schedulerEnabled',
-   'schedulerPauseOutside', 'confirmDeleteFile', 'allowPrivateNetwork'].forEach(bool);
+   'schedulerPauseOutside', 'confirmDeleteFile', 'allowPrivateNetwork', 'blackBarCrop'].forEach(bool);
   str('defaultDir', 1000); str('userAgent', 300);
   if (['dark', 'light'].includes(input.theme)) s.theme = input.theme;
   if (['sha256', 'sha1', 'md5'].includes(input.checksumAlgo)) s.checksumAlgo = input.checksumAlgo;
