@@ -35,15 +35,15 @@ assert.strictEqual(re.targetFps(24), 24);
 assert.strictEqual(re.targetFps(120), 30);
 assert.strictEqual(re.targetFps(0), 30);
 
-// Plan: 8K60 AV1 + Opus -> 8K30 libx264 CRF17, AAC, faststart, no scale
+// Plan: 8K60 AV1 + Opus -> 8K30 libx265 CRF17, AAC, faststart, no scale
 const plan = re.reencodePlan(probe);
 assert.strictEqual(plan.fps, 30);
-assert.strictEqual(plan.codecLabel, 'H.264');
-assert.strictEqual(plan.suffix, ' [8K30 H.264]');
+assert.strictEqual(plan.codecLabel, 'H.265');
+assert.strictEqual(plan.suffix, ' [8K30 H.265]');
 const args = plan.args.join(' ');
 assert.ok(args.includes('-vf fps=30 '), args);
-assert.ok(args.includes('-c:v libx264 -preset veryfast -crf 17'), args);
-assert.ok(args.includes('-profile:v high -level 6.2'), args);
+assert.ok(args.includes('-c:v libx265 -preset veryfast -crf 22'), args);
+assert.ok(args.includes('-profile:v main -tag:v hvc1'), args);
 assert.ok(args.includes('-c:a aac -b:a 320k'), args);
 assert.ok(args.includes('-movflags +faststart'), args);
 assert.ok(!args.includes('scale='), '8K resolution kept, no downscale');
@@ -71,11 +71,11 @@ const only60 = parseFormats({ title: 'Ranjithame', formats: [
   { format_id: '313', width: 3840, height: 2160, vcodec: 'vp09', acodec: 'none', fps: 60, filesize: 300_000_000 },
   audio,
 ]});
-assert.strictEqual(only60.qualities[0].label, '4320p (8K) PC Reencode · 60fps AV1 → 30fps H.264');
+assert.strictEqual(only60.qualities[0].label, '4320p (8K) Re-encode (PC playable) H.265 · 60fps AV1 → 30fps H.265');
 assert.strictEqual(only60.qualities[0].reencode, true);
 assert.strictEqual(only60.qualities[0].pcPlayable, false);
-assert.ok(/re-encodes it to 8K 30fps H\.264/.test(only60.qualities[0].note));
-assert.strictEqual(only60.qualities[1].label, 'Best quality (8K PC Reencode)');
+assert.ok(/re-encodes it to 8K 30fps H\.265/.test(only60.qualities[0].note));
+assert.strictEqual(only60.qualities[2].label, 'Best quality (8K PC Reencode)');
 // Source pick for re-encode = highest bitrate 8K, not lightest codec
 const both = parseFormats({ title: 'both', formats: [
   { format_id: '571', width: 7680, height: 4320, vcodec: 'av01', acodec: 'none', fps: 60, tbr: 80000, filesize: 900_000_000 },
@@ -119,7 +119,7 @@ if (a.length===3 && a[1]==='-i') { // probe
   process.exit(1);
 }
 const out=a[a.length-1];
-if (!a.join(' ').includes('libx264') || !a.join(' ').includes('fps=30')) process.exit(3);
+if (!a.join(' ').includes('libx265') || !a.join(' ').includes('fps=30')) process.exit(3);
 fs.writeFileSync(out,Buffer.alloc(80000,2));
 console.log('frame=1800\\nout_time_us=60000000\\nspeed=0.5x\\nprogress=end');
 `);
@@ -135,22 +135,22 @@ console.log('frame=1800\\nout_time_us=60000000\\nspeed=0.5x\\nprogress=end');
   yt.add('https://www.youtube.com/watch?v=abc123', { quality: 'best', label: 'Best quality (8K PC Reencode)' });
   const item = await done;
   assert.strictEqual(item.status, 'completed');
-  assert.ok(item.filename.endsWith('[8K30 H.264].mp4'), item.filename);
+  assert.ok(item.filename.endsWith('[8K30 H.265].mp4'), item.filename);
   assert.ok(fs.existsSync(item.filepath), 'reencoded file exists');
   assert.ok(!fs.existsSync(path.join(tmp, 'Song [abc].mp4')), '8K60 source replaced');
-  assert.strictEqual(item.qualityLabel, '4320p (8K) 30fps H.264 reencoded');
+  assert.strictEqual(item.qualityLabel, '4320p (8K) 30fps H.265 reencoded');
   assert.ok(statuses.includes('reencoding'), 'reencoding status shown: ' + statuses.join(','));
 
   // Version + publisher on every surface
   const pkg = JSON.parse(read('package.json'));
-  assert.strictEqual(pkg.version, '2.8.2');
+  assert.strictEqual(pkg.version, '2.8.3');
   assert.strictEqual(pkg.author, 'MD Omar Faruque');
   assert.ok(pkg.scripts.test.includes('test/v26.test.js'));
-  assert.ok(read('main.js').includes("const VERSION = '2.8.2'"));
-  assert.strictEqual(JSON.parse(read('extension/manifest.json')).version, '2.8.2');
-  const nsi = read('installer-2.8.2.nsi');
-  assert.ok(nsi.includes('OmarDM-Setup-2.8.2.exe'));
-  assert.ok(nsi.includes('OmarDM-Extension-2.8.2.zip'));
+  assert.ok(read('main.js').includes("const VERSION = '2.8.3'"));
+  assert.strictEqual(JSON.parse(read('extension/manifest.json')).version, '2.8.3');
+  const nsi = read('installer-2.8.3.nsi');
+  assert.ok(nsi.includes('OmarDM-Setup-2.8.3.exe'));
+  assert.ok(nsi.includes('OmarDM-Extension-2.8.3.zip'));
   assert.ok(nsi.includes('"Publisher" "MD Omar Faruque"'));
   assert.ok(read('electron-builder.yml').includes('- reencode.js'));
   assert.ok(read('renderer.js').includes("'reencoding'"));

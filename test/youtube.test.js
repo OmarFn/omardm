@@ -48,14 +48,14 @@ const { YoutubeManager, isYouTubeUrl, parseFormats, formatSelector, FALLBACK_SEL
   // v2.6.0: only 8K60 AV1 exists -> PC Reencode pick first (not
   // falsely "Playable"), Best follows it, plain 8K entry not duplicated
   assert.deepStrictEqual(big.qualities.map(q => q.label),
-    ['4320p (8K) PC Reencode · 60fps AV1 → 30fps H.264', 'Best quality (8K PC Reencode)',
+    ['4320p (8K) Re-encode (PC playable) H.265 · 60fps AV1 → 30fps H.265', '4320p (8K) Original — source as-is, no re-encode · 60fps AV1', 'Best quality (8K PC Reencode)',
      '8640p (16K) AV1', '6480p (12K) AV1',
      '2160p (4K) VP9', '1440p (2K)', '1080p', '720p', 'Audio only (M4A)']);
   assert.deepStrictEqual(big.qualities.map(q => q.id),
-    ['pc8k-f571', 'best', 'f998', 'f999', 'f313', 'f776', 'f777', 'f22p', 'audio']);
+    ['pc8k-f571', 'orig8k-f571', 'best', 'f998', 'f999', 'f313', 'f776', 'f777', 'f22p', 'audio']);
   assert.strictEqual(big.qualities[0].size, 902_000_000); // 8K + audio
   assert.strictEqual(big.qualities[0].pcPlayable, false);
-  assert.strictEqual(big.qualities[7].size, 25_000_000);  // progressive: no +audio
+  assert.strictEqual(big.qualities[8].size, 25_000_000);  // progressive: no +audio
   assert.strictEqual(videoIdOf('https://youtu.be/EwCcSBDi3Vk?t=3'), 'EwCcSBDi3Vk');
   assert.strictEqual(videoIdOf('https://www.youtube.com/shorts/EwCcSBDi3Vk'), 'EwCcSBDi3Vk');
 

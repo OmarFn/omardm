@@ -1,5 +1,5 @@
 'use strict';
-/* v2.8.2 security patch — behaviour tests (not string matching):
+/* v2.8.3 security patch — behaviour tests (not string matching):
    updater tag/filename validation, mandatory-checksum helpers,
    CSV formula escape, protocol validation, SSRF guard, bridge
    origin/host policy, setPriority actually emitting. */
@@ -9,25 +9,25 @@ const updater = require('../updater');
 const crypto = require('crypto');
 
 // --- updater: strict semver tag ---
-assert.strictEqual(updater.tagFromLocation('https://github.com/OmarFn/omardm/releases/tag/v2.8.2'), 'v2.8.2');
+assert.strictEqual(updater.tagFromLocation('https://github.com/OmarFn/omardm/releases/tag/v2.8.3'), 'v2.8.3');
 assert.strictEqual(updater.tagFromLocation('https://github.com/OmarFn/omardm/releases/tag/../../evil'), '');
 assert.strictEqual(updater.tagFromLocation('https://github.com/OmarFn/omardm/releases/tag/v2.8'), '');
-assert.strictEqual(updater.tagFromLocation('https://github.com/OmarFn/omardm/releases/tag/v2.8.2-beta'), '');
-assert.strictEqual(updater.summarizeTag('v9.9.9', '2.8.2').available, true);
-assert.strictEqual(updater.summarizeTag('evil', '2.8.2').available, false);
-assert.strictEqual(updater.summarize({ tag_name: 'v9.9.9', assets: [] }, '2.8.2').sums, null,
+assert.strictEqual(updater.tagFromLocation('https://github.com/OmarFn/omardm/releases/tag/v2.8.3-beta'), '');
+assert.strictEqual(updater.summarizeTag('v9.9.9', '2.8.3').available, true);
+assert.strictEqual(updater.summarizeTag('evil', '2.8.3').available, false);
+assert.strictEqual(updater.summarize({ tag_name: 'v9.9.9', assets: [] }, '2.8.3').sums, null,
   'no SHA256SUMS asset -> sums null -> installer must hard-stop');
 const rel = updater.summarize({ tag_name: 'v9.9.9', assets: [
   { name: '../../OmarDM-Setup-9.9.9.exe', browser_download_url: 'https://x/y', size: 1 },
   { name: 'SHA256SUMS.txt', browser_download_url: 'https://x/s' },
-] }, '2.8.2');
+] }, '2.8.3');
 assert.strictEqual(rel.setup.name, 'OmarDM-Setup-9.9.9.exe', 'basename only, no traversal');
 assert.strictEqual(updater.safeSetupName('evil.exe'), '');
-assert.strictEqual(updater.safeSetupName('OmarDM-Setup-2.8.2.exe'), 'OmarDM-Setup-2.8.2.exe');
+assert.strictEqual(updater.safeSetupName('OmarDM-Setup-2.8.3.exe'), 'OmarDM-Setup-2.8.3.exe');
 // checksum parse actually verifies a real digest line
 const digest = crypto.createHash('sha256').update('omardm').digest('hex');
-assert.strictEqual(updater.parseSums(`${digest}  OmarDM-Setup-2.8.2.exe\n`, 'OmarDM-Setup-2.8.2.exe'), digest);
-assert.strictEqual(updater.parseSums(`${digest}  other.exe\n`, 'OmarDM-Setup-2.8.2.exe'), '');
+assert.strictEqual(updater.parseSums(`${digest}  OmarDM-Setup-2.8.3.exe\n`, 'OmarDM-Setup-2.8.3.exe'), digest);
+assert.strictEqual(updater.parseSums(`${digest}  other.exe\n`, 'OmarDM-Setup-2.8.3.exe'), '');
 
 // --- CSV formula injection ---
 assert.strictEqual(core.csvCell('=2+2'), "'=2+2");

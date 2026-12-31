@@ -44,9 +44,9 @@ assert.strictEqual(pc.size, 552_000_000); // + best audio
 assert.ok(/no 8K hardware decode/.test(pc.note));
 assert.strictEqual(info.pc8k.id, pc.id);
 // Best quality follows the PC pick when 8K exists
-assert.strictEqual(info.qualities[1].id, 'best');
-assert.strictEqual(info.qualities[1].label, 'Best quality (8K PC Playable)');
-assert.strictEqual(info.qualities[1].size, pc.size);
+assert.strictEqual(info.qualities[2].id, 'best');
+assert.strictEqual(info.qualities[2].label, 'Best quality (8K PC Playable)');
+assert.strictEqual(info.qualities[2].size, pc.size);
 // Plain entries still offer the untouched 8K60 AV1 and 4K60
 assert.ok(info.qualities.some(q => q.id === 'f571' && q.label === '4320p (8K) 60fps AV1'));
 assert.ok(info.qualities.some(q => q.id === 'f313' && q.label === '2160p (4K) 60fps VP9'));
@@ -67,7 +67,7 @@ const h265 = parseFormats({ title: 'h265', formats: [
 assert.strictEqual(h265.qualities[0].label, '4320p (8K) PC Playable · 30fps H.265');
 const av1 = parseFormats({ title: 'av1', formats: [
   { format_id: 'x2', width: 7680, height: 4320, vcodec: 'av01', acodec: 'none', fps: 30, filesize: 500_000_000 }, audio]});
-assert.strictEqual(av1.qualities[0].label, '4320p (8K) PC Reencode · 30fps AV1 → 30fps H.264');
+assert.strictEqual(av1.qualities[0].label, '4320p (8K) Re-encode (PC playable) H.265 · 30fps AV1 → 30fps H.265');
 assert.strictEqual(av1.qualities[0].pcPlayable, false);
 
 // Only 8K60 exists (typical YouTube): v2.6.0 re-encodes the
@@ -79,7 +79,7 @@ const only60 = parseFormats({ title: 'only60', formats: [
 ]});
 assert.strictEqual(only60.qualities[0].id, 'pc8k-f571', 'highest-bitrate source for re-encode');
 assert.strictEqual(only60.qualities[0].pcPlayable, false);
-assert.ok(/re-encodes it to 8K 30fps H\.264/.test(only60.qualities[0].note));
+assert.ok(/re-encodes it to 8K 30fps H\.265/.test(only60.qualities[0].note));
 
 // 8K bucket beats 12K/16K even at lower fps/better codec
 const big = parseFormats({ title: 'big', formats: [
@@ -131,16 +131,16 @@ assert.strictEqual(isPcPlayable({ width: 3840, height: 2160, fps: 30, codecKey: 
 
 // Version + publisher carried into every surface
 const pkg = JSON.parse(read('package.json'));
-assert.strictEqual(pkg.version, '2.8.2');
+assert.strictEqual(pkg.version, '2.8.3');
 assert.strictEqual(pkg.author, 'MD Omar Faruque');
 assert.ok(pkg.scripts.test.includes('test/v25.test.js'));
-assert.ok(read('main.js').includes("const VERSION = '2.8.2'"));
+assert.ok(read('main.js').includes("const VERSION = '2.8.3'"));
 const manifest = JSON.parse(read('extension/manifest.json'));
-assert.strictEqual(manifest.version, '2.8.2');
+assert.strictEqual(manifest.version, '2.8.3');
 assert.strictEqual(manifest.author, 'MD Omar Faruque');
-const nsi = read('installer-2.8.2.nsi');
-assert.ok(nsi.includes('OmarDM-Setup-2.8.2.exe'));
-assert.ok(nsi.includes('OmarDM-Extension-2.8.2.zip'));
+const nsi = read('installer-2.8.3.nsi');
+assert.ok(nsi.includes('OmarDM-Setup-2.8.3.exe'));
+assert.ok(nsi.includes('OmarDM-Extension-2.8.3.zip'));
 assert.ok(nsi.includes('"Publisher" "MD Omar Faruque"'));
 assert.ok(read('extension/youtube.js').includes('q.note'));
 assert.ok(read('extension/media.js').includes('q.note'));

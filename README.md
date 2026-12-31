@@ -132,3 +132,8 @@ OmarWeb owns the stage. Publisher: MD Omar Faruque.
 - Update check no longer depends on the rate-limited GitHub API (60 unauthenticated calls/hour per IP, answered with HTTP 403): it reads the `/releases/latest` redirect tag and builds the fixed asset URLs.
 - Every GitHub request sends an explicit `User-Agent: OmarDM/<version> (+https://github.com/OmarFn/omardm)`; the API fallback also sends `Accept: application/vnd.github+json` and `X-GitHub-Api-Version`.
 - A 403 now shows GitHub's own message / rate-limit reset time instead of a bare status code.
+
+
+## v2.8.3
+- 8K downloads offer both **8K Original** (source as-is, no re-encode) and **8K Re-encode (PC playable)** in the format/toolbar menu.
+- Re-encode now uses **H.265/HEVC libx265 CRF 22** with a source-bitrate cap (target size at or below original; H.264 CRF17 grew files ~3x). Same 8K resolution, 30fps cap, audio copy/AAC, progress + pause/cancel. RX 5500 GPU HEVC encode maxes at 4K, so 8K re-encode is CPU libx265 and the UI says so.

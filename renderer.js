@@ -227,7 +227,7 @@ function updateRow(row, i) {
   const live = i.status === 'downloading';
   const reenc = i.status === 'reencoding';
   setText(row.spd, live ? bytes(i.speed) + '/s · ' + speed(i.speed)
-    : reenc ? 'Re-encoding to 8K30 H.264/H.265' + (i.reencodeProgress && i.reencodeProgress.speedX ? ' · ' + i.reencodeProgress.speedX.toFixed(2) + 'x' : '') : '');
+    : reenc ? 'Re-encoding 8K H.265 CPU libx265 (GPU max 4K)' + (i.reencodeEstBytes ? ' · est ' + bytes(i.reencodeEstBytes) : '') + (i.reencodeProgress && i.reencodeProgress.speedX ? ' · ' + i.reencodeProgress.speedX.toFixed(2) + 'x' : '') : '');
   setText(row.eta, live || reenc ? 'ETA ' + eta(i.eta) : '');
   setText(row.conn, live && segCount ? segCount + ' connections' : '');
   setText(row.sched, i.status === 'scheduled' && i.scheduledAt ? 'Starts ' + fmtTime(i.scheduledAt) : '');

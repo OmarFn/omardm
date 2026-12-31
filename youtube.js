@@ -153,13 +153,20 @@ function pickPc8k(candidates) {
     (b.size || 0) - (a.size || 0) ||
     (b.width * b.height) - (a.width * a.height))[0];
 }
+// Highest-bitrate 8K-class stream = the true original.
+function pickOriginal8k(candidates) {
+  const pool = (candidates || []).filter(r => shortSideOf(r) >= PC_PROFILE.targetShortSide &&
+    shortSideOf(r) < PC_PROFILE.targetShortSide + 2160);
+  if (!pool.length) return null;
+  return [...pool].sort((a,b)=>(b.tbr||0)-(a.tbr||0)||(b.size||0)-(a.size||0))[0];
+}
 function pcNoteFor(r) {
   if (!r) return '';
   const base = `RX 5500 / 4650G has no 8K hardware decode; 8K plays by CPU decode. `;
   if (isPcPlayable(r))
     return base + `${Math.round(r.fps)}fps ${r.codecLabel} is the lightest 8K option for this PC (same 8K resolution, highest bitrate in that tier).`;
   const tf = reencode.targetFps(r.fps);
-  return base + `OmarDM downloads this 8K source, then re-encodes it to 8K ${Math.round(tf)}fps H.264 (H.265 if 10-bit/HDR) at near-source quality, and replaces the source after verifying the result. Re-encoding 8K on CPU takes time; progress shows in OmarDM.`;
+  return base + `OmarDM downloads this 8K source, then re-encodes it to 8K ${Math.round(tf)}fps H.265 (CPU libx265; RX 5500 GPU HEVC max 4K) targeting size at or below the original, and replaces the source after verifying the result. Or pick 8K Original to keep the source untouched. Re-encoding 8K on CPU takes time; progress shows in OmarDM.`;
 }
 // yt-dlp selector chain for "8K, PC-playable first" when no exact
 // format_id is known (and as the fallback if an exact id goes stale).
@@ -255,13 +262,25 @@ function parseFormats(info) {
     pcEntry = {
       ...entry(pc),
       id: 'pc8k' + (pc.formatId ? '-f' + pc.formatId + (pc.hasAudio ? 'p' : '') : ''),
-      label: p + 'p (' + kLabel(p) + ') PC ' + (playable ? 'Playable' : 'Reencode') +
+      label: p + 'p (' + kLabel(p) + ') ' + (playable ? 'PC Playable' : 'Re-encode (PC playable) H.265') +
         (pc.fps ? ' · ' + Math.round(pc.fps) + 'fps' : '') +
         (pc.codecLabel ? ' ' + pc.codecLabel : '') +
-        (playable ? '' : ' → ' + Math.round(tf) + 'fps ' + outCodec),
+        (playable ? '' : ' → ' + Math.round(tf) + 'fps H.265'),
       pcPlayable: playable, reencode: !playable, note: pcNoteFor(pc),
     };
     qualities.push(pcEntry);
+    // v2.8.3: 8K Original always offered alongside re-encode:
+    // source file as-is, no transcode, even if not PC-playable.
+    const orig = pickOriginal8k(allVideo) || pc;
+    qualities.push({
+      ...entry(orig),
+      id: 'orig8k' + (orig.formatId ? '-f' + orig.formatId + (orig.hasAudio ? 'p' : '') : ''),
+      label: shortSideOf(orig) + 'p (' + kLabel(shortSideOf(orig)) + ') Original — source as-is, no re-encode' +
+        (orig.fps ? ' · ' + Math.round(orig.fps) + 'fps' : '') +
+        (orig.codecLabel ? ' ' + orig.codecLabel : ''),
+      pcPlayable: isPcPlayable(orig), reencode: false, original: true,
+      note: 'Original 8K source file downloaded untouched. May not play smoothly on this PC (no 8K hardware decode); choose Re-encode for PC playback.',
+    });
   }
   qualities.push({
     id: 'best',
@@ -309,7 +328,7 @@ function formatSelector(quality, hasFfmpeg) {
   if (quality === 'audio') return 'ba[ext=m4a]/bestaudio[ext=m4a]/ba/bestaudio/best';
   // v2.5.0 PC 8K pick: exact stream first when known, then the
   // PC-playable 8K selector chain, then the broad fallback.
-  const pc = /^pc8k(?:-f([\w.-]+?)(p)?)?$/.exec(quality || '');
+  const pc = /^(?:pc8k|orig8k|reenc8k)(?:-f([\w.-]+?)(p)?)?$/.exec(quality || '');
   if (pc) {
     const exact = pc[1] ? (pc[2] ? `${pc[1]}/` : `${pc[1]}+ba/${pc[1]}/`) : '';
     return exact + pc8kSelector() + '/bv*+ba/bestvideo+bestaudio/best/b';
@@ -512,13 +531,13 @@ class YoutubeManager extends EventEmitter {
       total: opts.size || 0, downloaded: 0, status: scheduledAt ? 'scheduled' : 'queued',
       priority: 'high', // every download is high priority, no exceptions
       scheduledAt, checksum: expected ? { algo, expected, actual: '', status: 'pending', checkedAt: null } : null,
-      quality, qualityLabel: opts.label || (quality === 'audio' ? 'Audio only (M4A)' : /^pc8k/.test(quality) ? '4320p (8K) PC pick' : quality === 'best' ? 'Best quality (8K PC Reencode if needed)' : /^h\d+$/.test(quality) ? quality.slice(1) + 'p' : 'Best quality'),
+      quality, qualityLabel: opts.label || (quality === 'audio' ? 'Audio only (M4A)' : /^pc8k/.test(quality) ? '4320p (8K) PC pick' : quality === 'best' ? 'Best quality (8K Re-encode H.265 if needed)' : /^orig8k/.test(quality) ? '4320p (8K) Original' : /^reenc8k/.test(quality) ? '4320p (8K) Re-encode (PC playable)' : /^h\d+$/.test(quality) ? quality.slice(1) + 'p' : 'Best quality'),
       category: quality === 'audio' ? 'Audio' : 'Video',
       addedAt: Date.now(), completedAt: null, error: '', speed: 0, eta: null,
       child: null, stderrTail: '', pausedFlag: false,
       // v2.6.0: PC/Best picks re-encode an unplayable 8K source
       // after download; an explicit plain format pick stays raw.
-      reencodeWanted: quality === 'best' || /^pc8k/.test(quality),
+      reencodeWanted: quality === 'best' || /^(pc8k|reenc8k)/.test(quality),
       reencodePending: false, sourcePath: '', reencodeProgress: null,
     };
     this.items.set(item.id, item);
@@ -685,6 +704,7 @@ class YoutubeManager extends EventEmitter {
   async _reencode(item) {
     item.status = 'reencoding'; item.error = ''; item.pausedFlag = false;
     item.reencodeProgress = { pct: 0, speedX: 0, etaSec: null };
+    try { const pr = await reencode.probeFile(this.ffmpegPath, item.sourcePath); if (pr.video) item.reencodeEstBytes = reencode.reencodePlan(pr).estBytes; } catch {}
     item.eta = null;
     this._log('INFO', `Re-encoding ${item.filename} to 8K <=30fps H.264/H.265`);
     this._emit();
@@ -816,4 +836,4 @@ class YoutubeManager extends EventEmitter {
   }
 }
 
-module.exports = { YoutubeManager, isYouTubeUrl, isMediaPageUrl, isDirectFileUrl, isStreamUrl, extOf, parseFormats, formatSelector, FALLBACK_SELECTOR, parseProgressLine, friendlyError, videoIdOf, kLabel, PC_PROFILE, codecOf, pickPc8k, isPcPlayable, pc8kSelector, pcNoteFor };
+module.exports = { YoutubeManager, pickOriginal8k, isYouTubeUrl, isMediaPageUrl, isDirectFileUrl, isStreamUrl, extOf, parseFormats, formatSelector, FALLBACK_SELECTOR, parseProgressLine, friendlyError, videoIdOf, kLabel, PC_PROFILE, codecOf, pickPc8k, isPcPlayable, pc8kSelector, pcNoteFor };

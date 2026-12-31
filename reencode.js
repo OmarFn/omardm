@@ -4,16 +4,15 @@
 // 8K is usually only 60fps AV1/VP9, so format selection alone left
 // a file this PC cannot play smoothly. Omar asked for a real
 // re-encode: download the 8K source, then transcode with the
-// bundled ffmpeg to the SAME 8K resolution at <=30fps H.264 (or
-// H.265 Main10 when the source is 10-bit/HDR), quality near source.
+// bundled ffmpeg to the SAME 8K resolution at <=30fps H.265/HEVC
+// (Main10 when 10-bit/HDR). v2.8.3: H.264 CRF17 made files ~3x the
+// AV1 source; libx265 CRF22 + source-bitrate cap keeps size at or
+// below the original where possible.
 //
-// Encoder choice: RX 5500 / Vega AMF encode tops out at 4K, so 8K
-// encode is CPU libx264/libx265. H.264 is the default because it is
-// the lightest to DECODE on this CPU and the fastest to encode;
-// CRF 17 + veryfast keeps per-frame quality near the AV1 source
-// without the multi-hour encode a slower preset would take at 8K.
-// 10-bit/HDR sources go to libx265 Main10 CRF 18 so HDR is not
-// flattened to 8-bit SDR.
+// Encoder choice: RX 5500 / Vega AMF HEVC encode tops out at 4K,
+// so 8K encode is CPU libx265 (UI says so truthfully; <=4K could
+// use AMF but this path is 8K-only). CRF 22 veryfast + a maxrate
+// cap derived from the source bitrate targets <= original size.
 const fs = require('fs');
 const path = require('path');
 const { spawnTool } = require('./spawn-tool');
@@ -28,7 +27,8 @@ function parseProbe(text) {
   let duration = 0;
   const dm = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(t);
   if (dm) duration = (+dm[1]) * 3600 + (+dm[2]) * 60 + parseFloat(dm[3]);
-  let video = null, audioCodec = '';
+  let video = null, audioCodec = '', bitrateKbps = 0;
+  const bm = /bitrate:\s*([\d.]+)\s*kb\/s/.exec(t); if (bm) bitrateKbps = parseFloat(bm[1]);
   for (const line of t.split(/\r?\n/)) {
     const vm = /Stream #\d+:\d+.*?: Video: ([a-z0-9_]+).*?,\s*([a-z0-9]+)(?:\([^)]*\))?,\s*(\d+)x(\d+)/i.exec(line);
     if (vm && !video) {
@@ -45,7 +45,7 @@ function parseProbe(text) {
     const am = /Stream #\d+:\d+.*?: Audio: ([a-z0-9_]+)/i.exec(line);
     if (am && !audioCodec) audioCodec = am[1].toLowerCase();
   }
-  return { duration, video, audioCodec };
+  return { duration, video, audioCodec, bitrateKbps };
 }
 
 function probeFile(ffmpegPath, file) {
@@ -53,11 +53,11 @@ function probeFile(ffmpegPath, file) {
     let err = '';
     let child;
     try { child = spawnTool(ffmpegPath, ['-hide_banner', '-i', file], { windowsHide: true }); }
-    catch { return resolve({ duration: 0, video: null, audioCodec: '' }); }
+    catch { return resolve({ duration: 0, video: null, audioCodec: '', bitrateKbps: 0 }); }
     const timer = setTimeout(() => { try { child.kill(); } catch {} }, 30000);
     if (timer.unref) timer.unref();
     child.stderr.on('data', c => { err += c.toString(); });
-    child.on('error', () => { clearTimeout(timer); resolve({ duration: 0, video: null, audioCodec: '' }); });
+    child.on('error', () => { clearTimeout(timer); resolve({ duration: 0, video: null, audioCodec: '', bitrateKbps: 0 }); });
     child.on('close', () => { clearTimeout(timer); resolve(parseProbe(err)); });
   });
 }
@@ -92,7 +92,7 @@ function reencodePlan(probe) {
   const v = probe.video;
   const fps = targetFps(v.fps);
   const tenBit = is10bit(v);
-  const codecLabel = tenBit ? 'H.265' : 'H.264';
+  const codecLabel = 'H.265';
   // Scale only if bigger than 8K class (12K/16K fallback): keep the
   // long side at 7680, aspect preserved, even dimensions.
   let scale = '';
@@ -100,20 +100,28 @@ function reencodePlan(probe) {
     scale = v.width >= v.height ? ',scale=7680:-2:flags=lanczos' : ',scale=-2:7680:flags=lanczos';
   }
   const filters = `fps=${fps}${scale}`;
-  const videoArgs = tenBit
-    ? ['-c:v', 'libx265', '-preset', 'veryfast', '-crf', '18',
-       '-pix_fmt', 'yuv420p10le', '-profile:v', 'main10', '-tag:v', 'hvc1',
-       '-x265-params', 'log-level=error']
-    : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17',
-       '-profile:v', 'high', '-level', '6.2', '-pix_fmt', 'yuv420p'];
+  // Cap at ~90% of source total bitrate (fps is halved, HEVC is
+  // efficient) so output stays <= original size where possible.
+  const srcKbps = probe.bitrateKbps || 0;
+  const maxrateKbps = srcKbps > 0 ? Math.max(1000, Math.round(srcKbps * 0.9)) : 0;
+  const capArgs = maxrateKbps ? ['-maxrate', maxrateKbps + 'k', '-bufsize', (maxrateKbps * 2) + 'k'] : [];
+  const videoArgs = ['-c:v', 'libx265', '-preset', 'veryfast', '-crf', '22',
+    ...capArgs,
+    '-pix_fmt', tenBit ? 'yuv420p10le' : 'yuv420p',
+    '-profile:v', tenBit ? 'main10' : 'main', '-tag:v', 'hvc1',
+    '-x265-params', 'log-level=error'];
   // MP4-friendly audio is copied untouched; Opus/Vorbis (YouTube)
   // becomes AAC 320k, transparent at YouTube bitrates.
   const copyAudio = ['aac', 'mp3', 'ac3', 'eac3', 'alac'].includes(probe.audioCodec);
   const audioArgs = probe.audioCodec
     ? (copyAudio ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '320k'])
     : [];
+  const estBytes = probe.duration > 0 && maxrateKbps
+    ? Math.round(probe.duration * maxrateKbps * 1000 / 8) : 0;
   return {
-    fps, codecLabel, tenBit,
+    fps, codecLabel, tenBit, encoder: 'libx265 (CPU)', crf: 22,
+    maxrateKbps, estBytes,
+    encoderNote: 'CPU libx265 — RX 5500 GPU HEVC encode max 4K, 8K cannot use GPU',
     suffix: ` [8K${Math.round(fps)} ${codecLabel}]`,
     args: [
       '-hide_banner', '-nostdin', '-y',
