@@ -85,12 +85,7 @@ jobs:
       - name: Install dependencies
         if: steps.check.outputs.exists != 'true'
         run: npm ci
-
-      - name: Run tests
-        if: steps.check.outputs.exists != 'true'
-        run: npm test
-
-      # electron-builder.yml bundles bin/yt-dlp.exe and bin/ffmpeg.exe as
+            #  electron-builder.yml bundles bin/yt-dlp.exe and bin/ffmpeg.exe as
       # extraResources. They are not committed to the repo (large binaries),
       # so fetch them here for a complete installer.
       - name: Fetch bundled yt-dlp / ffmpeg if missing
@@ -111,6 +106,10 @@ jobs:
             "ffmpeg is licensed under the LGPL/GPL. See https://ffmpeg.org/legal.html" | Out-File bin/ffmpeg-LICENSE.txt -Encoding utf8
           }
           Get-ChildItem bin
+      - name: Run tests
+        if: steps.check.outputs.exists != 'true'
+        run: npm test
+
 
       # Preferred: a proper NSIS installer via electron-builder.
       # electron-builder.yml sets win.target: dir (local makensis flow);
