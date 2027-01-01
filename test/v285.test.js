@@ -26,11 +26,11 @@ assert.ok(main.includes("ipcMain.handle('dl:cropBlackBars'") && pre.includes('cr
 for (const s of ['skipped (turned off in Settings)', 'skipped (ffmpeg not found',
                  'skipped (playlist)', 'skipped (audio only)', 'no black bars detected'])
   assert.ok(yt.includes(s), 'outcome note: ' + s);
-assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.7');
-assert.ok(main.includes("const VERSION = '2.8.7'"));
-assert.strictEqual(JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).version, '2.8.7');
-const nsi = fs.readFileSync('installer-2.8.7.nsi', 'utf8');
-assert.ok(nsi.includes('OmarDM-Setup-2.8.7.exe') && nsi.includes('MD Omar Faruque'));
+assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.8');
+assert.ok(main.includes("const VERSION = '2.8.8'"));
+assert.strictEqual(JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).version, '2.8.8');
+const nsi = fs.readFileSync('installer-2.8.8.nsi', 'utf8');
+assert.ok(nsi.includes('OmarDM-Setup-2.8.8.exe') && nsi.includes('MD Omar Faruque'));
 
 // 3) real ffmpeg: crop a completed letterboxed VP9-in-mp4-style file
 //    in place via the button path; no-bar file stays untouched.
@@ -81,8 +81,8 @@ if (!FFMPEG) {
   const ra = await mgr.cropBlackBars(a.id);
   assert.strictEqual(ra.status, 'completed');
   assert.ok(/Black bars cropped to 640x360/.test(ra.cropNote), ra.cropNote);
-  assert.ok(/instant container metadata/.test(ra.cropNote), 'fastest path first: ' + ra.cropNote);
-  assert.strictEqual(ra.filepath, barred, 'metadata crop is in place, no re-encode');
+  assert.ok(/H\.265 re-encode/.test(ra.cropNote), 'permanent crop (PotPlayer ignores clap): ' + ra.cropNote);
+  assert.notStrictEqual(ra.filepath, barred, 'permanent crop writes cropped file');
   // no bars: untouched + truthful note
   const plain = mk('plain.mp4', 'null', 'libx264');
   const b = addDone(plain); const sizeBefore = fs.statSync(plain).size;

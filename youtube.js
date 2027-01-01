@@ -809,7 +809,7 @@ class YoutubeManager extends EventEmitter {
         ? `${plan.crop.w}x${plan.crop.h} black bars cropped · ${plan.method === 'metadata' ? 'instant metadata, no re-encode' : plan.encoder + ' re-encoded'}`
         : `4320p (8K) ${Math.round(plan.fps)}fps ${plan.codecLabel} reencoded`;
       if (plan.crop) item.cropNote = plan.method === 'metadata'
-        ? `Black bars cropped to ${plan.crop.w}x${plan.crop.h} (instant container metadata — no re-encode, no quality loss; VLC/mpv/PotPlayer respect it. Press “Crop black bars” again for a permanent GPU/CPU re-encode crop).`
+        ? `Black bars cropped to ${plan.crop.w}x${plan.crop.h} (instant container metadata — no re-encode, no quality loss; some players (VLC/mpv) respect it, PotPlayer does not. Press “Crop black bars” again for a permanent GPU/CPU re-encode crop).`
         : `Black bars cropped to ${plan.crop.w}x${plan.crop.h} (${plan.encoder} H.265 re-encode).`;
       item.cropInfo = '';
       this._log('INFO', `Re-encoded to ${item.filename}`);

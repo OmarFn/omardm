@@ -1,3 +1,6 @@
+## 2.8.8
+- Black bar crop is now PERMANENT by default (GPU hevc_amf up to 4K, CPU libx265 fallback). Verified on Omar's real 4K file (pAIApw8X9Vw, 3840x2160 VP9): detection was correct (crop 3840x1644, y=252) but the instant MP4 clap metadata crop is ignored by PotPlayer, so bars stayed visible. Metadata crop is now explicit-opt-in only
+
 ## 2.8.7
 - Black bar detection rebuilt: per-row colour analysis of sampled frames (neutral near-black bars vs saturated dark-blue content) — single-threshold cropdetect missed real YouTube bars that encode above pure black; cropdetect at limit 16/20/24 kept as fallback
 

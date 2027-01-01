@@ -29,12 +29,12 @@ assert.strictEqual(gpu8k.method, 'cpu', 'AMF cannot encode 8K output');
 // 3) wiring + version
 const yt = fs.readFileSync('youtube.js', 'utf8'), idx = fs.readFileSync('index.html', 'utf8');
 assert.ok(yt.includes('instant container metadata') && yt.includes('permanent GPU/CPU'));
-assert.ok(idx.includes('fastest path first') && idx.includes('hevc_amf'));
-assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.7');
-assert.ok(fs.readFileSync('main.js', 'utf8').includes("const VERSION = '2.8.7'"));
-assert.strictEqual(JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).version, '2.8.7');
-const nsi = fs.readFileSync('installer-2.8.7.nsi', 'utf8');
-assert.ok(nsi.includes('OmarDM-Setup-2.8.7.exe') && nsi.includes('MD Omar Faruque'));
+assert.ok(idx.includes('permanent crop') && idx.includes('hevc_amf'));
+assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.8');
+assert.ok(fs.readFileSync('main.js', 'utf8').includes("const VERSION = '2.8.8'"));
+assert.strictEqual(JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8')).version, '2.8.8');
+const nsi = fs.readFileSync('installer-2.8.8.nsi', 'utf8');
+assert.ok(nsi.includes('OmarDM-Setup-2.8.8.exe') && nsi.includes('MD Omar Faruque'));
 const src = fs.readFileSync('reencode.js', 'utf8');
 assert.ok(src.includes('analyzeGrayFrames'), 'dark-blue-safe cropdetect');
 
@@ -76,19 +76,11 @@ else (async () => {
   const t0 = Date.now();
   const r1 = await mgr.cropBlackBars(item.id);
   assert.strictEqual(r1.status, 'completed');
-  assert.ok(/instant container metadata/.test(r1.cropNote), r1.cropNote);
-  assert.strictEqual(r1.filepath, file, 'metadata crop in place');
-  assert.ok(Date.now() - t0 < 20000, 'metadata crop is instant, not encode-time');
-  assert.deepStrictEqual(re.readMp4Clap(file).w, 1280);
-  assert.strictEqual(re.readMp4Clap(file).h, 544);
-  execFileSync(FFMPEG, ['-hide_banner', '-v', 'error', '-i', file, '-f', 'null', '-']); // still decodes
-  // press again: permanent encode crop; fake AMF fails -> CPU fallback
-  const out = await re.reencode8k(FFMPEG, file,
-    { crop, fpsCap: false, encoders: ['hevc_amf', 'libx265'] });
-  assert.ok(['gpu', 'cpu'].includes(out.plan.method), out.plan.method);
-  const op = await re.probeFile(FFMPEG, out.outPath);
-  assert.strictEqual(op.video.width, 1280); assert.strictEqual(op.video.height, 544);
-  assert.strictEqual(op.video.codec, 'hevc');
+  assert.ok(/H\.265 re-encode/.test(r1.cropNote), r1.cropNote);
+  assert.notStrictEqual(r1.filepath, file, 'permanent crop, not clap metadata (PotPlayer ignores clap)');
+  const rp = await re.probeFile(FFMPEG, r1.filepath);
+  assert.strictEqual(rp.video.width, 1280); assert.strictEqual(rp.video.height, 544);
+  assert.strictEqual(rp.video.codec, 'hevc');
   clearInterval(mgr._schedTick);
-  console.log('PASS v286 dark-blue cropdetect + metadata/GPU/CPU fastest path');
+  console.log('PASS v286 dark-blue cropdetect + permanent GPU/CPU crop');
 })().catch(e => { console.error(e); process.exit(1); });

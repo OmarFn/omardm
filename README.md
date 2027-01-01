@@ -135,7 +135,7 @@ OmarWeb owns the stage. Publisher: MD Omar Faruque.
 
 
 ## v2.8.6
-- **Black bar crop fixed for dark scenes** (cropdetect `limit=16`, `mode=black`, per-frame voting, 10 sample points — dark-blue stage videos no longer report "no bars") and **fastest-path first**: instant container-metadata crop (MP4 `clap` / MKV PixelCrop, no re-encode, no quality loss), then GPU `hevc_amf` encode up to 4K, CPU `libx265` only as last resort. Press **Crop black bars** again on a metadata-cropped file for a permanent re-encode crop.
+- **Black bar crop fixed for dark scenes** (cropdetect `limit=16`, `mode=black`, per-frame voting, 10 sample points — dark-blue stage videos no longer report "no bars") and **permanent crop**: GPU `hevc_amf` encode up to 4K, CPU `libx265` only as last resort — bars are really removed (instant MP4 `clap` metadata was ignored by PotPlayer, verified on a real 4K file).
 
 ## v2.8.5
 - **Black bar crop is ON by default** (existing installs are migrated on once; turning it off in Settings sticks). Completed video rows also get a **Crop black bars** button to crop an already-downloaded file in place. Every video row always shows the crop outcome — cropped, no black bars, or skipped with the reason — never silent.

@@ -348,7 +348,8 @@ async function detectBlackBars(ffmpegPath, file, probe, opts = {}) {
 // aperture) box; MKV gets PixelCrop via mkvpropedit when present;
 // other containers stream-copy remux to MKV + PixelCrop when
 // mkvpropedit is present. Players that respect it: VLC, mpv,
-// PotPlayer/MPC (LAV), QuickTime. Pressing Crop again on an
+// VLC/mpv/QuickTime. PotPlayer IGNORES clap (Omar's real file,
+// 2027-01-01) so metadata is explicit-opt-in only, never auto.
 // already-metadata-cropped MP4 falls through to a real encode.
 function* iterBoxes(buf, start, end) {
   let off = start;
@@ -602,7 +603,7 @@ async function reencode8k(ffmpegPath, inPath, opts = {}) {
   const method = opts.cropMethod || 'auto'; // auto|metadata|gpu|cpu
   // 1) Instant container-metadata crop (crop-only; an 8K
   //    re-encode still needs a real transcode to be playable).
-  if (cropOnly && (method === 'auto' || method === 'metadata')) {
+  if (cropOnly && method === 'metadata') { // v2.8.8: auto = permanent encode; PotPlayer ignores MP4 clap metadata (verified on Omar's real 4K file: detection 3840x1644 y=252 correct, bars still shown)
     const meta = await metadataCrop(ffmpegPath, inPath, crop, v, opts).catch(() => null);
     if (meta && meta.applied) {
       return { outPath: meta.outPath, probe, outProbe: probe, plan: {

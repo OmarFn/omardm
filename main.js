@@ -26,7 +26,7 @@ const updater = require('./updater');
 const omarweb = require('./omarweb');
 const { execFileSync, execFile } = require('child_process');
 
-const VERSION = '2.8.7';
+const VERSION = '2.8.8';
 const PUBLISHER = 'MD Omar Faruque';
 let win = null, tray = null, quitting = false;
 const userData = () => app.getPath('userData');

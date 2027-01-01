@@ -1,5 +1,5 @@
 'use strict';
-// v2.8.7: real-file black bars encode above pure black, single
+// v2.8.8: real-file black bars encode above pure black, single
 // cropdetect limit missed them. Per-row colour analysis:
 // neutral near-black bars vs saturated dark-blue content.
 const assert = require('assert');
@@ -9,7 +9,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { detectBlackBars, probeFile, analyzeGrayFrames } = require('../reencode');
 
-assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.7');
+assert.strictEqual(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '2.8.8');
 assert.ok(fs.readFileSync('reencode.js', 'utf8').includes('analyzeGrayFrames'));
 
 // Pure unit: rgb frame, neutral bars, dark-blue content.
